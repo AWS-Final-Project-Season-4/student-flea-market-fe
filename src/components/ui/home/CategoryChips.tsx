@@ -16,7 +16,7 @@ import {
     ChevronDown,
     Check,
 } from 'lucide-react';
-import { CATEGORIES, CategoryItem } from '@/data/mock-items';
+import { CATEGORIES, CategoryItem } from '@/types/item';
 import { itemsApi } from '@/lib/items-api';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 

@@ -25,7 +25,7 @@ import { itemsApi } from '@/lib/items-api';
 import { DICTIONARY, useLanguageStore } from '@/lib/language-store';
 import { AdminSellerRequestDto } from '@/types/admin';
 import { ItemSummaryDto } from '@/types/item';
-import { formatItemCodeDisplay } from '@/data/mock-items';
+import { formatItemCodeDisplay } from '@/types/item';
 
 type ActiveTab = 'sellers' | 'items';
 type SellerStatusFilter = 'ALL' | 1 | 2 | 3;

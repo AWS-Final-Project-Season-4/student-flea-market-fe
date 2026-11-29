@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
 import { useLanguageStore } from '@/lib/language-store';
-import { formatItemCodeDisplay } from '@/data/mock-items';
+import { formatItemCodeDisplay } from '@/types/item';
 
 interface ConfirmDeleteItemModalProps {
   item: {

@@ -33,7 +33,7 @@ import {
 import { Navbar } from '@/components/ui/layout/Navbar';
 import { SellerRequestCard } from '@/components/ui/seller/SellerRequestCard';
 import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
-import { formatItemCodeDisplay } from '@/data/mock-items';
+import { formatItemCodeDisplay } from '@/types/item';
 import { useAuthStore } from '@/lib/auth-store';
 import { itemsApi } from '@/lib/items-api';
 import {

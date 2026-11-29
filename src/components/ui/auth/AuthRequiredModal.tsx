@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { X, LogIn, UserPlus, ShieldAlert, MapPin, PlusCircle, TrendingUp, ShoppingCart, MessageCircle } from 'lucide-react';
-import { ProductItem } from '@/data/mock-items';
+import { ProductItem } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 
 export type AuthRequiredReason = 'contact' | 'post_item' | 'post_ad' | 'cart' | 'chat';
