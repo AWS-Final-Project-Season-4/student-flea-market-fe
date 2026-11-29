@@ -10,9 +10,12 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Flag,
   Handshake,
+  Headphones,
   Image as ImageIcon,
   Loader2,
+  Lock,
   MapPin,
   MessageSquare,
   Package,
@@ -89,11 +92,18 @@ export default function TransactionsPage() {
 
   const [activeModalTx, setActiveModalTx] = useState<TransactionDto | null>(null);
   const [modalType, setModalType] = useState<
-    'vietqr' | 'handover' | 'accept' | 'deliver' | 'cancel' | null
+    'vietqr' | 'handover' | 'accept' | 'deliver' | 'cancel' | 'submit_refund' | 'report' | null
   >(null);
   const [cancelReason, setCancelReason] = useState<string>('');
   const [isSubmittingAction, setIsSubmittingAction] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  // Two-way refund submission & transaction report state
+  const [refundProofUrl, setRefundProofUrl] = useState<string | null>(null);
+  const [refundNote, setRefundNote] = useState<string>('');
+  const [reportReason, setReportReason] = useState<number>(2);
+  const [reportDesc, setReportDesc] = useState<string>('');
 
   // Seller Accept / Deliver form (Photon autocomplete, no map)
   const [modalDeliveryMethod, setModalDeliveryMethod] = useState<1 | 2>(1);
@@ -246,9 +256,133 @@ export default function TransactionsPage() {
     setActionError(null);
     setHandoverError(null);
     setHandoverSuccess(null);
+    setRefundProofUrl(null);
+    setRefundNote('');
+    setReportDesc('');
     setModalLocationQuery('');
     setModalLocationSuggestions([]);
     setIsSearchingModalLocation(false);
+  };
+
+  const openSubmitRefundModal = (tx: TransactionDto) => {
+    setActiveModalTx(tx);
+    setModalType('submit_refund');
+    setActionError(null);
+    setRefundProofUrl(tx.payment?.refundProofImageUrl ?? null);
+    setRefundNote(tx.payment?.refundNote ?? '');
+  };
+
+  const openReportModal = (tx: TransactionDto, defaultReason = 2) => {
+    setActiveModalTx(tx);
+    setModalType('report');
+    setActionError(null);
+    setReportReason(defaultReason);
+    setReportDesc('');
+  };
+
+  const handleSubmitRefund = async () => {
+    if (!activeModalTx || isSubmittingAction) return;
+    if (!refundProofUrl && !refundNote.trim()) {
+      setActionError(
+        isVi
+          ? 'Vui lòng tải ảnh bill hoàn tiền hoặc ghi chú thông tin chuyển khoản hoàn.'
+          : 'Please attach a refund receipt or transfer note.'
+      );
+      return;
+    }
+
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      await transactionsApi.submitRefund(activeModalTx.id, {
+        proofImageUrl: refundProofUrl || undefined,
+        note: refundNote.trim() || undefined,
+      });
+      closeModal();
+      setActionNotice(
+        isVi
+          ? 'Đã gửi xác nhận hoàn tiền. Vui lòng đợi người mua xác nhận đã nhận tiền để mở bán lại sản phẩm.'
+          : 'Refund proof submitted. Waiting for buyer confirmation to unlock relisting.'
+      );
+      await fetchTransactions();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setActionError(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          (isVi ? 'Không thể gửi xác nhận hoàn tiền.' : 'Failed to submit refund.')
+      );
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
+
+  const handleConfirmRefundReceived = async (tx: TransactionDto) => {
+    if (
+      !confirm(
+        isVi
+          ? 'Bạn xác nhận ĐÃ NHẬN ĐỦ tiền hoàn từ người bán? Sau khi xác nhận, đơn sẽ đóng và sản phẩm của người bán sẽ mở bán lại.'
+          : 'Confirm you have received the full refund? This will close the order and unlock the listing.'
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await transactionsApi.confirmRefundReceived(tx.id);
+      setActionNotice(
+        isVi
+          ? 'Đã xác nhận nhận đủ tiền hoàn. Giao dịch đã được đóng an toàn.'
+          : 'Refund receipt confirmed. Transaction closed safely.'
+      );
+      await fetchTransactions();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      alert(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          (isVi ? 'Không thể xác nhận nhận tiền hoàn.' : 'Failed to confirm refund.')
+      );
+    }
+  };
+
+  const handleSubmitTransactionReport = async () => {
+    if (!activeModalTx || isSubmittingAction) return;
+    const clean = reportDesc.trim();
+    if (clean.length < 10) {
+      setActionError(
+        isVi
+          ? 'Vui lòng mô tả chi tiết ít nhất 10 ký tự để Admin kiểm tra và xử lý.'
+          : 'Please provide at least 10 characters describing the issue.'
+      );
+      return;
+    }
+
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      await transactionsApi.reportTransaction({
+        transactionId: activeModalTx.id,
+        itemCode: activeModalTx.item.itemCode || undefined,
+        reason: reportReason,
+        description: clean,
+      });
+      closeModal();
+      setActionNotice(
+        isVi
+          ? 'Đã gửi báo cáo giao dịch tới Admin/Kiểm duyệt viên. Bạn có thể theo dõi kết quả hoặc nhắn hỗ trợ nếu cần.'
+          : 'Transaction report submitted to Admin for moderation.'
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setActionError(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          (isVi ? 'Không thể gửi báo cáo giao dịch.' : 'Failed to submit report.')
+      );
+    } finally {
+      setIsSubmittingAction(false);
+    }
   };
 
   const openSellerActionModal = (tx: TransactionDto, type: 'accept' | 'deliver') => {
@@ -532,6 +666,13 @@ export default function TransactionsPage() {
             {isVi ? 'Chờ xác nhận đồng kiểm' : statusName}
           </span>
         );
+      case 8: // PendingRefund
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+            <Lock className="w-3 h-3" />
+            {isVi ? 'Chờ hoàn tiền (Khóa bán lại)' : 'Pending Refund (Locked)'}
+          </span>
+        );
       case 3: // Rejected
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
@@ -656,6 +797,25 @@ export default function TransactionsPage() {
               </button>
             </div>
 
+            {actionNotice && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-3 p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 rounded-2xl text-xs sm:text-sm text-emerald-800 dark:text-emerald-200"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{actionNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActionNotice(null)}
+                  className="p-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             {transactionError && (
               <div className="flex items-center gap-2 p-4 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 rounded-2xl text-xs sm:text-sm text-rose-700 dark:text-rose-300">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -698,7 +858,10 @@ export default function TransactionsPage() {
                   const isBuyer = (tx.initiator.id || tx.initiator.userId) === user?.id;
                   const isSeller = !isBuyer;
                   const partner = isBuyer ? tx.counterparty : tx.initiator;
-                  const isFinished = tx.status === 3 || tx.status === 4 || tx.status === 5;
+                  const isFinished =
+                    tx.status === 3 || tx.status === 4 || tx.status === 5 || tx.status === 8;
+                  const isPendingRefund = tx.status === 8;
+                  const isInspectionRejected = tx.status === 3;
                   const isExternalShip = tx.deliveryMethod === 2;
                   const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                     tx.meetingLatitude != null && tx.meetingLongitude != null
@@ -860,9 +1023,28 @@ export default function TransactionsPage() {
                                   <span>{isVi ? 'Xem ảnh bill CK' : 'View Transfer Receipt'}</span>
                                 </button>
                               )}
+                              {tx.payment.refundProofImageUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewBillUrl(tx.payment!.refundProofImageUrl!)
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-semibold hover:underline cursor-pointer"
+                                >
+                                  <ImageIcon className="w-3 h-3" />
+                                  <span>
+                                    {isVi ? 'Xem ảnh bill hoàn tiền' : 'View Refund Receipt'}
+                                  </span>
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <span>{isVi ? 'Giao dịch trao đổi / 0 đ' : 'Exchange / Free'}</span>
+                          )}
+                          {tx.payment?.refundNote && (
+                            <p className="text-[11px] text-[#6D5D52] dark:text-stone-300 italic">
+                              {isVi ? 'Ghi chú hoàn tiền:' : 'Refund note:'} {tx.payment.refundNote}
+                            </p>
                           )}
                           {tx.autoCompleteAt && (tx.status === 6 || tx.status === 7) && (
                             <p className="text-[11px] text-amber-800 dark:text-amber-300">
@@ -982,8 +1164,125 @@ export default function TransactionsPage() {
                               <span>{isVi ? 'Hủy' : 'Cancel'}</span>
                             </button>
                           )}
+
+                          {/* PendingRefund (status 8) — Two-way refund actions */}
+                          {isPendingRefund && isSeller && (
+                            <button
+                              type="button"
+                              onClick={() => openSubmitRefundModal(tx)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#C46A28] hover:bg-[#A65A24] text-white dark:bg-[#F5A764] dark:text-stone-950 transition cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" />
+                              <span>
+                                {tx.payment?.refundSubmittedAt
+                                  ? isVi
+                                    ? 'Cập nhật bill hoàn tiền'
+                                    : 'Update Refund Proof'
+                                  : isVi
+                                    ? 'Đã hoàn tiền & Gửi bill'
+                                    : 'Submit Refund Proof'}
+                              </span>
+                            </button>
+                          )}
+
+                          {isPendingRefund && isBuyer && (
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmRefundReceived(tx)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                                tx.payment?.refundSubmittedAt
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                  : 'border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>
+                                {isVi ? 'Xác nhận đã nhận tiền hoàn' : 'Confirm Refund Received'}
+                              </span>
+                            </button>
+                          )}
+
+                          {/* Open Chat + Report + Support on Rejected / PendingRefund */}
+                          {(isPendingRefund || isInspectionRejected) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenBillChat(tx)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#FAF7F2] dark:bg-stone-800 text-[#4E3F33] dark:text-stone-200 border border-[#EADBCE] dark:border-stone-700 hover:bg-[#F0E4D7] dark:hover:bg-stone-700 transition cursor-pointer"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>{isVi ? 'Mở đoạn chat' : 'Open Chat'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => openReportModal(tx, isPendingRefund ? 3 : 2)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                              >
+                                <Flag className="w-3.5 h-3.5" />
+                                <span>{isVi ? 'Báo cáo giao dịch' : 'Report Issue'}</span>
+                              </button>
+
+                              <Link
+                                href="/support"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#845938] dark:text-[#F5A764] hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition"
+                              >
+                                <Headphones className="w-3.5 h-3.5" />
+                                <span>{isVi ? 'Hỗ trợ' : 'Support'}</span>
+                              </Link>
+                            </>
+                          )}
                         </div>
                       </div>
+
+                      {/* Resolution Guidance Banner for PendingRefund / Rejected */}
+                      {isPendingRefund && (
+                        <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/80 px-4 py-3 text-xs text-amber-950 dark:text-amber-200 space-y-1">
+                          <p className="font-bold flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {isSeller
+                                ? tx.payment?.refundSubmittedAt
+                                  ? isVi
+                                    ? 'Bạn đã gửi chứng từ hoàn tiền — Đang chờ người mua xác nhận đã nhận tiền'
+                                    : 'Refund proof sent — Waiting for buyer confirmation'
+                                  : isVi
+                                    ? 'Sản phẩm đang tạm khóa bán lại cho tới khi bạn hoàn tiền xong'
+                                    : 'Listing relisting is locked until refund is completed'
+                                : tx.payment?.refundSubmittedAt
+                                  ? isVi
+                                    ? 'Người bán đã báo hoàn tiền — Hãy kiểm tra tài khoản trước khi xác nhận!'
+                                    : 'Seller marked refund sent — Verify receipt in your bank before confirming!'
+                                  : isVi
+                                    ? 'Đang chờ người bán hoàn lại tiền đã thanh toán'
+                                    : 'Waiting for seller to refund your payment'}
+                            </span>
+                          </p>
+                          <p className="text-[11px] opacity-90">
+                            {isSeller
+                              ? isVi
+                                ? 'Chuyển lại tiền cho người mua rồi bấm "Đã hoàn tiền & Gửi bill". Nếu bạn đã hoàn tiền nhưng người mua không chịu xác nhận, bấm "Báo cáo giao dịch" kèm bill để Admin mở khóa tin.'
+                                : 'Refund buyer and submit proof. If buyer stalls confirmation, use Report Issue so Admin can verify and unlock your listing.'
+                              : isVi
+                                ? 'Hệ thống đã khóa không cho người bán bán lại món hàng này. Nếu người bán không hoàn tiền, hãy bấm "Báo cáo giao dịch" để Admin xử lý khóa tài khoản.'
+                                : 'System locked this listing from resale. Report the transaction if the seller refuses to refund.'}
+                          </p>
+                        </div>
+                      )}
+
+                      {isInspectionRejected && (
+                        <div className="rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 px-4 py-3 text-xs text-rose-900 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            {isSeller
+                              ? isVi
+                                ? 'Đơn đã đóng do từ chối đồng kiểm và số lượng sản phẩm đã được mở lại trên sàn. Nếu người mua cố tình bom hàng, bạn có thể Báo cáo giao dịch.'
+                                : 'Order closed after inspection rejection and stock was restored. Report buyer if abusive.'
+                              : isVi
+                                ? 'Đơn đã đóng do từ chối đồng kiểm. Nếu phát hiện hàng giả, tráo hàng hoặc lừa đảo, hãy bấm "Báo cáo giao dịch" để Admin xử lý.'
+                                : 'Order closed after inspection rejection. Report fraud or counterfeit listings to Admin.'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1812,6 +2111,223 @@ export default function TransactionsPage() {
               >
                 {isSubmittingAction && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{isVi ? 'Xác nhận hủy đơn' : 'Confirm Cancellation'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: SELLER SUBMIT REFUND PROOF */}
+      {modalType === 'submit_refund' && activeModalTx && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-[#EADBCE] dark:border-stone-800 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#FAF7F2] dark:border-stone-800">
+              <h3 className="text-base font-bold text-[#B8652B] dark:text-[#F5A764] flex items-center gap-2">
+                <Camera className="w-5 h-5" />
+                {isVi ? 'Xác nhận đã hoàn tiền cho người mua' : 'Submit Refund Proof'}
+              </h3>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="p-1 rounded-lg text-[#7A6D63] hover:bg-[#FAF7F2] dark:hover:bg-stone-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-[#FAF7F2] dark:bg-stone-800 rounded-2xl border border-[#EADBCE] dark:border-stone-700 space-y-1">
+                <p className="font-bold text-[#2A211B] dark:text-stone-100">
+                  {activeModalTx.item.title} • {formatPrice(activeModalTx.amount)}
+                </p>
+                <p className="text-[#7A6D63] dark:text-stone-400">
+                  {isVi
+                    ? `Hoàn tiền cho ${activeModalTx.initiator.fullName}${activeModalTx.initiator.phoneNumber ? ` (${activeModalTx.initiator.phoneNumber})` : ''}. Sau khi bạn gửi, người mua xác nhận nhận tiền xong thì sản phẩm sẽ mở bán lại.`
+                    : `Refund buyer ${activeModalTx.initiator.fullName}. Listing unlocks once buyer confirms receipt.`}
+                </p>
+              </div>
+
+              {actionError && (
+                <div className="flex items-center gap-2 p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{actionError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold mb-1.5">
+                  {isVi ? 'Ảnh chụp bill hoàn tiền (khuyên dùng):' : 'Refund receipt image (recommended):'}
+                </label>
+                <label className="flex flex-col items-center justify-center border-2 border-dashed border-[#DFCEBA] dark:border-stone-700 rounded-2xl p-4 bg-[#FAF7F2]/60 dark:bg-stone-800/50 hover:border-[#C46A28] cursor-pointer transition">
+                  {refundProofUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={refundProofUrl}
+                      alt="Refund proof"
+                      className="max-h-44 rounded-xl object-contain"
+                    />
+                  ) : (
+                    <div className="text-center space-y-1 text-[#7A6D63] dark:text-stone-400">
+                      <ImageIcon className="w-7 h-7 mx-auto text-[#C46A28] dark:text-[#F5A764]" />
+                      <p className="font-semibold">
+                        {isVi ? 'Bấm để chọn ảnh bill chuyển hoàn' : 'Click to upload refund bill'}
+                      </p>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      void compressBillImage(file)
+                        .then((dataUrl) => setRefundProofUrl(dataUrl))
+                        .catch((err) =>
+                          setActionError(err instanceof Error ? err.message : 'Lỗi xử lý ảnh.')
+                        );
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">
+                  {isVi ? 'Ghi chú giao dịch hoàn (tùy chọn):' : 'Refund transfer note (optional):'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={refundNote}
+                  onChange={(e) => setRefundNote(e.target.value)}
+                  placeholder={
+                    isVi
+                      ? 'Vd: Đã CK hoàn qua MB Bank lúc 19:50...'
+                      : 'e.g. Refunded via MB Bank...'
+                  }
+                  className="w-full py-2 px-3 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-[#F5A764]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FAF7F2] dark:border-stone-800">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#7A6D63] hover:bg-[#FAF7F2] cursor-pointer"
+              >
+                {isVi ? 'Đóng' : 'Close'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSubmitRefund()}
+                disabled={isSubmittingAction}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#C46A28] hover:bg-[#A65A24] text-white dark:bg-[#F5A764] dark:text-stone-950 shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {isSubmittingAction && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isVi ? 'Gửi xác nhận hoàn tiền' : 'Submit Refund'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: REPORT TRANSACTION */}
+      {modalType === 'report' && activeModalTx && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-[#EADBCE] dark:border-stone-800 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#FAF7F2] dark:border-stone-800">
+              <h3 className="text-base font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                <Flag className="w-5 h-5" />
+                {isVi ? 'Báo cáo vi phạm giao dịch' : 'Report Transaction Issue'}
+              </h3>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="p-1 rounded-lg text-[#7A6D63] hover:bg-[#FAF7F2] dark:hover:bg-stone-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-[#FAF7F2] dark:bg-stone-800 rounded-2xl border border-[#EADBCE] dark:border-stone-700">
+                <p className="font-bold">
+                  SFM #{activeModalTx.id.substring(0, 8).toUpperCase()} • {activeModalTx.item.title}
+                </p>
+                <p className="text-[#7A6D63] dark:text-stone-400 mt-0.5">
+                  {isVi
+                    ? 'Báo cáo sẽ gửi thẳng kèm mã đơn tới Admin để kiểm tra và xử lý tài khoản vi phạm.'
+                    : 'Your report is linked directly to this order for Admin review.'}
+                </p>
+              </div>
+
+              {actionError && (
+                <div className="flex items-center gap-2 p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{actionError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold mb-1">
+                  {isVi ? 'Lý do báo cáo:' : 'Reason:'}
+                </label>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(Number(e.target.value))}
+                  className="w-full py-2 px-3 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-[#F5A764]"
+                >
+                  <option value={2}>
+                    {isVi ? 'Giao sai hàng / Hàng kém chất lượng' : 'Item mismatch / Defective'}
+                  </option>
+                  <option value={3}>
+                    {isVi ? 'Không trả tiền / Không hoàn tiền' : 'Not paid / Refused refund'}
+                  </option>
+                  <option value={1}>{isVi ? 'Bùng hàng / Không tới điểm hẹn' : 'No-show'}</option>
+                  <option value={5}>{isVi ? 'Có dấu hiệu lừa đảo' : 'Fraud / Scam'}</option>
+                  <option value={6}>
+                    {isVi ? 'Tin đăng sai sự thật' : 'Fake / misleading listing'}
+                  </option>
+                  <option value={7}>{isVi ? 'Lý do khác' : 'Other'}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">
+                  {isVi ? 'Mô tả chi tiết (ít nhất 10 ký tự) *' : 'Detailed description (min 10 chars) *'}
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={reportDesc}
+                  onChange={(e) => setReportDesc(e.target.value)}
+                  placeholder={
+                    isVi
+                      ? 'Mô tả rõ sự việc (vd: đã CK hoặc đã hoàn tiền lúc nào, hàng bị lỗi gì...)'
+                      : 'Describe what happened clearly...'
+                  }
+                  className="w-full p-2.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-[#F5A764] resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FAF7F2] dark:border-stone-800">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#7A6D63] hover:bg-[#FAF7F2] cursor-pointer"
+              >
+                {isVi ? 'Hủy' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSubmitTransactionReport()}
+                disabled={isSubmittingAction}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {isSubmittingAction && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isVi ? 'Gửi báo cáo tới Admin' : 'Submit Report'}</span>
               </button>
             </div>
           </div>

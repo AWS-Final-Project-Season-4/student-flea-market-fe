@@ -21,6 +21,9 @@ export interface ItemSummaryDto {
   price: number;
   color?: string | null;
   quantity?: number;
+  pendingQuantity?: number;
+  availableQuantity?: number;
+  hasPendingRefund?: boolean;
   condition: number;
   conditionName: string;
   isExchangeEnabled: boolean;
@@ -55,6 +58,9 @@ export interface ItemDetailDto {
   description?: string | null;
   color?: string | null;
   quantity?: number;
+  pendingQuantity?: number;
+  availableQuantity?: number;
+  hasPendingRefund?: boolean;
   price: number;
   condition: number;
   conditionName: string;
@@ -93,6 +99,9 @@ export interface CreateItemRequestDto {
   description?: string | null;
   color?: string | null;
   quantity?: number;
+  pendingQuantity?: number;
+  availableQuantity?: number;
+  hasPendingRefund?: boolean;
   price: number;
   condition: number; // 1: New, 2: LikeNew, 3: Good, 4: Fair, 5: Poor
   isExchangeEnabled: boolean;
@@ -154,6 +163,9 @@ export interface ProductItem {
   category: string;
   color?: string | null;
   quantity?: number;
+  pendingQuantity?: number;
+  availableQuantity?: number;
+  hasPendingRefund?: boolean;
   favoriteCount?: number;
   isFavorited?: boolean;
 }

@@ -153,7 +153,10 @@ export default function ProductDetailPage() {
   }, [item]);
 
   const activeImage = images[selectedImageIdx] ?? images[0];
-  const maxStock = Math.max(0, item?.quantity ?? 1);
+  const pendingStock = item?.pendingQuantity ?? 0;
+  const maxStock = Math.max(0, item?.availableQuantity ?? item?.quantity ?? 1);
+  const hasPendingRefund = Boolean(item?.hasPendingRefund);
+  const isReserved = Boolean(item && item.status === 1 && maxStock <= 0);
   const isSoldOrUnavailable = !item || item.status !== 1 || maxStock <= 0;
   const isOwner = Boolean(user && item && user.id === item.seller.id);
 
@@ -734,13 +737,25 @@ export default function ProductDetailPage() {
                       </div>
 
                       <span className="text-xs text-[#6D5D52] dark:text-stone-400">
-                        {isSoldOrUnavailable
+                        {hasPendingRefund && item?.status === 1
                           ? isVi
-                            ? 'Đã hết hàng / Ngừng bán'
-                            : 'Out of stock / Unavailable'
-                          : isVi
-                            ? `${maxStock} sản phẩm có sẵn`
-                            : `${maxStock} available`}
+                            ? 'Tạm khóa (Đang chờ hoàn tiền cho đơn cũ)'
+                            : 'Locked (Pending Refund)'
+                          : isReserved
+                            ? isVi
+                              ? 'Đang giao dịch (Đã có người đặt mua)'
+                              : 'In Transaction (Reserved)'
+                            : isSoldOrUnavailable
+                              ? isVi
+                                ? 'Đã hết hàng / Ngừng bán'
+                                : 'Out of stock / Unavailable'
+                              : pendingStock > 0
+                                ? isVi
+                                  ? `Còn ${maxStock} sản phẩm khả dụng (${pendingStock} đang giao dịch)`
+                                  : `${maxStock} available (${pendingStock} in transaction)`
+                                : isVi
+                                  ? `${maxStock} sản phẩm có sẵn`
+                                  : `${maxStock} available`}
                       </span>
                     </div>
                   </div>
@@ -824,6 +839,35 @@ export default function ProductDetailPage() {
                   </div>
                 ) : (
                   <>
+                    {isReserved && (
+                      <div
+                        className={`rounded-2xl p-3.5 text-xs border ${
+                          hasPendingRefund
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                            : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                        }`}
+                      >
+                        <p className="font-bold">
+                          {hasPendingRefund
+                            ? isVi
+                              ? '🔒 Sản phẩm đang tạm khóa để hoàn tiền'
+                              : '🔒 Item locked during refund processing'
+                            : isVi
+                              ? '⏳ Sản phẩm hiện đang trong một giao dịch khác'
+                              : '⏳ This item is currently reserved in another order'}
+                        </p>
+                        <p className="mt-1 opacity-90">
+                          {hasPendingRefund
+                            ? isVi
+                              ? 'Giao dịch trước đó đang xử lý hoàn tiền nên sản phẩm tạm thời chưa thể đặt mua.'
+                              : 'A previous transaction is awaiting refund confirmation before relisting.'
+                            : isVi
+                              ? 'Nếu giao dịch hiện tại bị hủy, sản phẩm sẽ tự động mở bán lại.'
+                              : 'If the ongoing transaction is cancelled, this item will become available again.'}
+                        </p>
+                      </div>
+                    )}
+
                     <div className="pt-2 flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"

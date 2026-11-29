@@ -50,6 +50,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     const setFavorite = useItemInteractionStore((s) => s.setFavorite);
 
     const isOwner = Boolean(currentUserId && product.sellerId && currentUserId === product.sellerId);
+    const availableQty = product.availableQuantity ?? product.quantity ?? 1;
+    const isReserved = availableQty <= 0;
     const isLiked = favEntry ? favEntry.isFavorited : Boolean(product.isFavorited);
     const favCount = favEntry ? favEntry.favoriteCount : (product.favoriteCount ?? 0);
 
@@ -119,6 +121,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     >
                         {formatCardCondition(product.condition, language)}
                     </div>
+
+                    {isReserved && (
+                        <div
+                            className={`pointer-events-none absolute bottom-2 left-2 px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-xs backdrop-blur-xs ${
+                                product.hasPendingRefund
+                                    ? 'bg-rose-600/95 text-white'
+                                    : 'bg-amber-600/95 text-white'
+                            }`}
+                        >
+                            {product.hasPendingRefund
+                                ? language === 'vi'
+                                    ? 'Đang xử lý hoàn tiền'
+                                    : 'Refunding Lock'
+                                : language === 'vi'
+                                    ? 'Đang giao dịch'
+                                    : 'In Transaction'}
+                        </div>
+                    )}
 
                     {/* Favorite Button */}
                     <button
@@ -233,22 +253,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         {onAddToCart && (
                             <button
                                 type="button"
+                                disabled={isReserved}
                                 onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    onAddToCart(product);
+                                    if (!isReserved) onAddToCart(product);
                                 }}
                                 title={
-                                    language === 'vi'
-                                        ? 'Thêm vào giỏ hàng'
-                                        : 'Add to cart'
+                                    isReserved
+                                        ? language === 'vi'
+                                            ? 'Sản phẩm đang có giao dịch'
+                                            : 'Item currently reserved'
+                                        : language === 'vi'
+                                            ? 'Thêm vào giỏ hàng'
+                                            : 'Add to cart'
                                 }
                                 aria-label={
                                     language === 'vi'
                                         ? 'Thêm vào giỏ hàng'
                                         : 'Add to cart'
                                 }
-                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#DFC9AE] hover:bg-[#D2B796] dark:bg-stone-800 dark:hover:bg-stone-700 text-[#3D2B1F] dark:text-stone-100 border border-[#CEB290] dark:border-stone-600 transition-all active:scale-95 cursor-pointer"
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#DFC9AE] hover:bg-[#D2B796] dark:bg-stone-800 dark:hover:bg-stone-700 text-[#3D2B1F] dark:text-stone-100 border border-[#CEB290] dark:border-stone-600 transition-all active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                             >
                                 <ShoppingCart
                                     aria-hidden="true"

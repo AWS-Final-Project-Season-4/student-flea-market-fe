@@ -37,7 +37,7 @@ export interface PaymentDto {
   id: string;
   method: number; // 1 = Cod, 2 = BankTransfer
   methodName: string;
-  status: number; // 1 = Pending, 2 = Paid, 3 = Failed, 4 = Refunded
+  status: number; // 1 = Pending, 2 = Paid, 3 = Failed, 4 = Refunded, 5 = RefundPending
   statusName: string;
   amount: number;
   transactionRef: string;
@@ -45,7 +45,23 @@ export interface PaymentDto {
   payerName: string;
   proofImageUrl?: string | null;
   paidAt?: string | null;
+  refundProofImageUrl?: string | null;
+  refundNote?: string | null;
+  refundSubmittedAt?: string | null;
+  refundedAt?: string | null;
   createdAt: string;
+}
+
+export interface SubmitRefundDto {
+  proofImageUrl?: string;
+  note?: string;
+}
+
+export interface CreateTransactionReportDto {
+  transactionId: string;
+  itemCode?: string;
+  reason: number;
+  description: string;
 }
 
 export interface TransactionDto {
@@ -239,6 +255,21 @@ export const transactionsApi = {
 
   async getHandoverStatus(id: string): Promise<HandoverConfirmationDto> {
     const res = await apiClient.get<HandoverConfirmationDto>(`/Transactions/${id}/handover`);
+    return res.data;
+  },
+
+  async submitRefund(id: string, dto?: SubmitRefundDto): Promise<TransactionDto> {
+    const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/refund/submit`, dto ?? {});
+    return res.data;
+  },
+
+  async confirmRefundReceived(id: string): Promise<TransactionDto> {
+    const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/refund/confirm`);
+    return res.data;
+  },
+
+  async reportTransaction(dto: CreateTransactionReportDto): Promise<{ id: string }> {
+    const res = await apiClient.post<{ id: string }>('/Reports', dto);
     return res.data;
   },
 };

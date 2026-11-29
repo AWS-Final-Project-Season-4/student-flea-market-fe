@@ -61,6 +61,13 @@ const RESOLVE_ACTIONS: Array<{
     descVi: 'Vô hiệu hóa đánh giá sai lệch liên quan giao dịch này.',
   },
   {
+    id: 'complete_refund',
+    labelEn: 'Force Complete Refund & Unlock Item',
+    labelVi: 'Hoàn tất hoàn tiền & Mở khóa tin',
+    descEn: 'Close stuck PendingRefund dispute and release listing.',
+    descVi: 'Đóng đơn PendingRefund khi đã đối chiếu chứng từ hoàn tiền và cho phép bán lại.',
+  },
+  {
     id: 'none',
     labelEn: 'Confirm Violation Only',
     labelVi: 'Xác nhận vi phạm (không phạt thêm)',

@@ -45,6 +45,9 @@ function mapItemSummaryToProduct(item: ItemSummaryDto): ProductItem {
     category: item.categorySlug,
     color: item.color,
     quantity: item.quantity,
+    pendingQuantity: item.pendingQuantity,
+    availableQuantity: item.availableQuantity,
+    hasPendingRefund: item.hasPendingRefund,
     favoriteCount: item.favoriteCount,
     isFavorited: item.isFavorited,
   };
@@ -66,6 +69,9 @@ function mapDetailToProduct(item: ItemDetailDto): ProductItem {
     category: item.category?.slug || 'other',
     color: item.color,
     quantity: item.quantity,
+    pendingQuantity: item.pendingQuantity,
+    availableQuantity: item.availableQuantity,
+    hasPendingRefund: item.hasPendingRefund,
     favoriteCount: item.favoriteCount,
     isFavorited: item.isFavorited,
   };
@@ -169,6 +175,15 @@ function HomeContent() {
 
   // Handle click on Add to Cart button
   const handleAddToCart = (product: ProductItem) => {
+    if ((product.availableQuantity ?? product.quantity ?? 1) <= 0) {
+      setDeleteNotice(
+        language === 'vi'
+          ? 'Sản phẩm đang có giao dịch khác hoặc chờ hoàn tiền.'
+          : 'This item is currently reserved in another transaction.'
+      );
+      return;
+    }
+
     if (!isAuthenticated || !user) {
       setSelectedProduct(product);
       setIsAuthRequiredOpen(true);
