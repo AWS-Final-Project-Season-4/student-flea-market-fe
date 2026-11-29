@@ -22,6 +22,7 @@ import {
 import { useAuthStore } from '@/lib/auth-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { useThemeStore } from '@/lib/theme-store';
+import { adminApi } from '@/lib/admin-api';
 import { moderatorApi, ModeratorDashboardDto } from '@/lib/moderator-api';
 import { startChatHub, subscribeChatHub, StaffQueueAlertEvent } from '@/lib/chat-hub';
 import { StaffNotificationBell } from '@/components/ui/moderation/StaffNotificationBell';
@@ -69,20 +70,62 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
     }
   }, [isAuthenticated, isStaff, isInitialized, router]);
 
+async function fetchModeratorDashboardUpdater(): Promise<
+  (prev: ModeratorDashboardDto | null) => ModeratorDashboardDto
+> {
+  const [modDashRes, sellersRes, itemsRes] = await Promise.allSettled([
+    moderatorApi.getDashboard(),
+    adminApi.listSellerRequests({ status: 1, page: 1, pageSize: 1 }),
+    moderatorApi.listItems({ status: 5, page: 1, pageSize: 1 }),
+  ]);
+
+  return (prev) => {
+    const base: ModeratorDashboardDto =
+      modDashRes.status === 'fulfilled'
+        ? modDashRes.value
+        : prev ?? {
+            pendingItemsCount: 0,
+            approvedItemsCount: 0,
+            rejectedItemsCount: 0,
+            pendingSellersCount: 0,
+            openSupportThreadsCount: 0,
+            inProgressSupportThreadsCount: 0,
+            myAssignedSupportCount: 0,
+          };
+
+    return {
+      ...base,
+      pendingSellersCount:
+        sellersRes.status === 'fulfilled'
+          ? sellersRes.value.totalCount
+          : base.pendingSellersCount,
+      pendingItemsCount:
+        itemsRes.status === 'fulfilled'
+          ? itemsRes.value.totalCount
+          : base.pendingItemsCount,
+    };
+  };
+}
+
   useEffect(() => {
     if (!isAuthorized) return;
     let active = true;
-    void syncProfile();
+    const runRefresh = () => {
+      void fetchModeratorDashboardUpdater().then((updater) => {
+        if (active) setDashboard(updater);
+      });
+    };
 
-    moderatorApi
-      .getDashboard()
-      .then((res) => {
-        if (active) setDashboard(res);
-      })
-      .catch(() => {});
+    void syncProfile();
+    runRefresh();
+
+    window.addEventListener('focus', runRefresh);
+    const interval = window.setInterval(runRefresh, 15000);
 
     return () => {
       active = false;
+      window.removeEventListener('focus', runRefresh);
+      window.clearInterval(interval);
     };
   }, [isAuthorized, pathname, syncProfile]);
 

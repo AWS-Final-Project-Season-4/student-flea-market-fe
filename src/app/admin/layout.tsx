@@ -91,40 +91,60 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [isAuthenticated, isAdmin, isModerator, isInitialized, router]);
 
+async function fetchAdminQueueSnapshot() {
+  const [sellersRes, usersRes, dashboardRes, modDashRes, itemsRes] = await Promise.allSettled([
+    adminApi.listSellerRequests({ status: 1, page: 1, pageSize: 1 }),
+    adminApi.listUsers({ page: 1, pageSize: 1 }),
+    adminApi.getDashboard(),
+    moderatorApi.getDashboard(),
+    moderatorApi.listItems({ status: 5, page: 1, pageSize: 1 }),
+  ]);
+
+  return { sellersRes, usersRes, dashboardRes, modDashRes, itemsRes };
+}
+
   useEffect(() => {
     if (!isAuthorized) return;
     let active = true;
+    const runRefresh = () => {
+      void fetchAdminQueueSnapshot().then(
+        ({ sellersRes, usersRes, dashboardRes, modDashRes, itemsRes }) => {
+          if (!active) return;
+          if (sellersRes.status === 'fulfilled') {
+            setPendingSellersCount(sellersRes.value.totalCount);
+          }
+          if (usersRes.status === 'fulfilled') {
+            setTotalUsersCount(usersRes.value.totalCount);
+          }
+          if (dashboardRes.status === 'fulfilled') {
+            setOpenReportsCount(
+              dashboardRes.value.pendingReportCount + dashboardRes.value.reviewingReportCount
+            );
+          }
+          if (modDashRes.status === 'fulfilled') {
+            setPendingItemsCount(modDashRes.value.pendingItemsCount);
+            setOpenSupportCount(
+              modDashRes.value.openSupportThreadsCount +
+                modDashRes.value.inProgressSupportThreadsCount
+            );
+          }
+          if (itemsRes.status === 'fulfilled') {
+            setPendingItemsCount(itemsRes.value.totalCount);
+          }
+        }
+      );
+    };
 
     void syncProfile();
+    runRefresh();
 
-    Promise.allSettled([
-      adminApi.listSellerRequests({ status: 1, page: 1, pageSize: 1 }),
-      adminApi.listUsers({ page: 1, pageSize: 1 }),
-      adminApi.getDashboard(),
-      moderatorApi.getDashboard(),
-    ]).then(([sellersRes, usersRes, dashboardRes, modDashRes]) => {
-      if (!active) return;
-      if (sellersRes.status === 'fulfilled') {
-        setPendingSellersCount(sellersRes.value.totalCount);
-      }
-      if (usersRes.status === 'fulfilled') {
-        setTotalUsersCount(usersRes.value.totalCount);
-      }
-      if (dashboardRes.status === 'fulfilled') {
-        setOpenReportsCount(
-          dashboardRes.value.pendingReportCount + dashboardRes.value.reviewingReportCount
-        );
-      }
-      if (modDashRes.status === 'fulfilled') {
-        setPendingItemsCount(modDashRes.value.pendingItemsCount);
-        setOpenSupportCount(
-          modDashRes.value.openSupportThreadsCount + modDashRes.value.inProgressSupportThreadsCount
-        );
-      }
-    });
+    window.addEventListener('focus', runRefresh);
+    const interval = window.setInterval(runRefresh, 15000);
 
     return () => {
       active = false;
+      window.removeEventListener('focus', runRefresh);
+      window.clearInterval(interval);
     };
   }, [isAuthorized, pathname, syncProfile]);
 
