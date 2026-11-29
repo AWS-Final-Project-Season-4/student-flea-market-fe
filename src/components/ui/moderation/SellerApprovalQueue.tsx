@@ -79,6 +79,24 @@ export const SellerApprovalQueue: React.FC = () => {
     };
   }, [statusFilter]);
 
+  useEffect(() => {
+    const onQueueUpdated = () => {
+      void adminApi
+        .listSellerRequests({
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          page: 1,
+          pageSize: 50,
+        })
+        .then((res) => {
+          setSellers(res.items || []);
+          setTotalCount(res.totalCount || 0);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('sfm:staff-queue-updated', onQueueUpdated);
+    return () => window.removeEventListener('sfm:staff-queue-updated', onQueueUpdated);
+  }, [statusFilter]);
+
   const handleApprove = async (req: AdminSellerRequestDto) => {
     setBusyUserId(req.userId);
     setErrorMsg(null);

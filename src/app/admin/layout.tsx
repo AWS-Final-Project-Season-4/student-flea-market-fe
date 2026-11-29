@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  Bell,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
@@ -30,6 +31,9 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { useThemeStore } from '@/lib/theme-store';
 import { adminApi } from '@/lib/admin-api';
+import { moderatorApi } from '@/lib/moderator-api';
+import { startChatHub, subscribeChatHub, StaffQueueAlertEvent } from '@/lib/chat-hub';
+import { StaffNotificationBell } from '@/components/ui/moderation/StaffNotificationBell';
 import { UKFlag, VietnamFlag } from '@/components/ui/layout/Navbar';
 
 interface NavItem {
@@ -53,8 +57,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const languageDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const [pendingSellersCount, setPendingSellersCount] = useState<number>(0);
+  const [pendingItemsCount, setPendingItemsCount] = useState<number>(0);
+  const [openSupportCount, setOpenSupportCount] = useState<number>(0);
   const [totalUsersCount, setTotalUsersCount] = useState<number>(0);
   const [openReportsCount, setOpenReportsCount] = useState<number>(0);
+  const [liveToast, setLiveToast] = useState<StaffQueueAlertEvent | null>(null);
+  const [recentAlerts, setRecentAlerts] = useState<StaffQueueAlertEvent[]>([]);
 
   const isAdmin = Boolean(
     user?.isAdmin ||
@@ -93,7 +101,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       adminApi.listSellerRequests({ status: 1, page: 1, pageSize: 1 }),
       adminApi.listUsers({ page: 1, pageSize: 1 }),
       adminApi.getDashboard(),
-    ]).then(([sellersRes, usersRes, dashboardRes]) => {
+      moderatorApi.getDashboard(),
+    ]).then(([sellersRes, usersRes, dashboardRes, modDashRes]) => {
       if (!active) return;
       if (sellersRes.status === 'fulfilled') {
         setPendingSellersCount(sellersRes.value.totalCount);
@@ -106,12 +115,40 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           dashboardRes.value.pendingReportCount + dashboardRes.value.reviewingReportCount
         );
       }
+      if (modDashRes.status === 'fulfilled') {
+        setPendingItemsCount(modDashRes.value.pendingItemsCount);
+        setOpenSupportCount(
+          modDashRes.value.openSupportThreadsCount + modDashRes.value.inProgressSupportThreadsCount
+        );
+      }
     });
 
     return () => {
       active = false;
     };
   }, [isAuthorized, pathname, syncProfile]);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void startChatHub();
+    const unsubscribe = subscribeChatHub({
+      onStaffQueueUpdated: (evt) => {
+        setPendingItemsCount(evt.pendingItemsCount);
+        setPendingSellersCount(evt.pendingSellersCount);
+        if ((evt.kind === 'seller_request' || evt.kind === 'item_pending') && evt.message) {
+          setLiveToast(evt);
+          setRecentAlerts((prev) => [evt, ...prev].slice(0, 5));
+        }
+      },
+    });
+    return unsubscribe;
+  }, [isAuthorized]);
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const timer = window.setTimeout(() => setLiveToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [liveToast]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -164,6 +201,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       name: isVi ? 'Duyệt sản phẩm (Tiền kiểm)' : 'Product Moderation',
       href: '/admin/items',
       icon: ClipboardCheck,
+      badge:
+        pendingItemsCount > 0
+          ? isVi
+            ? `${pendingItemsCount} chờ duyệt`
+            : `${pendingItemsCount} pending`
+          : undefined,
+      badgeColor: 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300',
     },
     {
       name: isVi ? 'Duyệt Seller & Tin đang bán' : 'Sellers & Live Listings',
@@ -181,6 +225,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       name: isVi ? 'Tư vấn khách hàng' : 'Customer Support',
       href: '/admin/support',
       icon: Headphones,
+      badge: openSupportCount > 0 ? String(openSupportCount) : undefined,
+      badgeColor: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300',
     },
     {
       name: isVi ? 'Báo cáo & Vi phạm' : 'Reports & Violations',
@@ -452,6 +498,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <StaffNotificationBell
+              role="admin"
+              pendingItemsCount={pendingItemsCount}
+              pendingSellersCount={pendingSellersCount}
+              openSupportCount={openSupportCount}
+              openReportsCount={openReportsCount}
+              isVi={isVi}
+              recentAlerts={recentAlerts}
+            />
+
             {/* Language Switcher (VIE / ENG) */}
             <div ref={languageDropdownRef} className="relative">
               <button
@@ -541,6 +597,39 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {children}
         </main>
       </div>
+
+      {liveToast && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl border border-[#DFCEBA] dark:border-stone-700 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#EFE4D5] dark:bg-amber-950/70 text-[#845938] dark:text-[#F5A764] flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0 text-xs">
+            <p className="font-bold text-[#2A211B] dark:text-stone-100">{liveToast.title}</p>
+            <p className="text-[#5E4E42] dark:text-stone-300 mt-0.5 leading-relaxed">
+              {liveToast.message}
+            </p>
+            <div className="mt-2 flex items-center gap-3">
+              <Link
+                href={liveToast.kind === 'seller_request' ? '/admin/listings' : '/admin/items'}
+                onClick={() => setLiveToast(null)}
+                className="font-bold text-[#B8652B] dark:text-[#F5A764] hover:underline"
+              >
+                {isVi ? 'Xem & Duyệt ngay →' : 'Review now →'}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setLiveToast(null)}
+                className="text-[#6D5D52] dark:text-stone-400 hover:underline cursor-pointer"
+              >
+                {isVi ? 'Đóng' : 'Dismiss'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

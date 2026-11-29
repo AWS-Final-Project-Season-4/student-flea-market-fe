@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Bell,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
@@ -22,6 +23,8 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { useThemeStore } from '@/lib/theme-store';
 import { moderatorApi, ModeratorDashboardDto } from '@/lib/moderator-api';
+import { startChatHub, subscribeChatHub, StaffQueueAlertEvent } from '@/lib/chat-hub';
+import { StaffNotificationBell } from '@/components/ui/moderation/StaffNotificationBell';
 import { UKFlag, VietnamFlag } from '@/components/ui/layout/Navbar';
 
 interface ModNavItem {
@@ -44,6 +47,8 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const languageDropdownRef = useRef<HTMLDivElement | null>(null);
   const [dashboard, setDashboard] = useState<ModeratorDashboardDto | null>(null);
+  const [liveToast, setLiveToast] = useState<StaffQueueAlertEvent | null>(null);
+  const [recentAlerts, setRecentAlerts] = useState<StaffQueueAlertEvent[]>([]);
 
   const isAdmin = Boolean(user?.isAdmin || user?.roleName === 'Admin' || user?.role === 1);
   const isModerator = Boolean(
@@ -80,6 +85,43 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
       active = false;
     };
   }, [isAuthorized, pathname, syncProfile]);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void startChatHub();
+    const unsubscribe = subscribeChatHub({
+      onStaffQueueUpdated: (evt) => {
+        setDashboard((prev) =>
+          prev
+            ? {
+                ...prev,
+                pendingItemsCount: evt.pendingItemsCount,
+                pendingSellersCount: evt.pendingSellersCount,
+              }
+            : {
+                pendingItemsCount: evt.pendingItemsCount,
+                approvedItemsCount: 0,
+                rejectedItemsCount: 0,
+                pendingSellersCount: evt.pendingSellersCount,
+                openSupportThreadsCount: 0,
+                inProgressSupportThreadsCount: 0,
+                myAssignedSupportCount: 0,
+              }
+        );
+        if ((evt.kind === 'seller_request' || evt.kind === 'item_pending') && evt.message) {
+          setLiveToast(evt);
+          setRecentAlerts((prev) => [evt, ...prev].slice(0, 5));
+        }
+      },
+    });
+    return unsubscribe;
+  }, [isAuthorized]);
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const timer = window.setTimeout(() => setLiveToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [liveToast]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -385,6 +427,15 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <StaffNotificationBell
+              role="moderator"
+              pendingItemsCount={dashboard?.pendingItemsCount ?? 0}
+              pendingSellersCount={dashboard?.pendingSellersCount ?? 0}
+              openSupportCount={openSupportTotal}
+              isVi={isVi}
+              recentAlerts={recentAlerts}
+            />
+
             <div ref={languageDropdownRef} className="relative">
               <button
                 type="button"
@@ -450,6 +501,39 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
+
+      {liveToast && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl border border-[#DFCEBA] dark:border-stone-700 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#EFE4D5] dark:bg-amber-950/70 text-[#845938] dark:text-[#F5A764] flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0 text-xs">
+            <p className="font-bold text-[#2A211B] dark:text-stone-100">{liveToast.title}</p>
+            <p className="text-[#5E4E42] dark:text-stone-300 mt-0.5 leading-relaxed">
+              {liveToast.message}
+            </p>
+            <div className="mt-2 flex items-center gap-3">
+              <Link
+                href={liveToast.kind === 'seller_request' ? '/moderator/sellers' : '/moderator/items'}
+                onClick={() => setLiveToast(null)}
+                className="font-bold text-[#B8652B] dark:text-[#F5A764] hover:underline"
+              >
+                {isVi ? 'Xem & Duyệt ngay →' : 'Review now →'}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setLiveToast(null)}
+                className="text-[#6D5D52] dark:text-stone-400 hover:underline cursor-pointer"
+              >
+                {isVi ? 'Đóng' : 'Dismiss'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

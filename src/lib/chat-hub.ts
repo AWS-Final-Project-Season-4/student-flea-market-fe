@@ -17,6 +17,15 @@ import {
 } from '@/types/chat';
 import type { SupportMessageDto, SupportThreadDto } from '@/types/support';
 
+export interface StaffQueueAlertEvent {
+  kind: 'seller_request' | 'item_pending' | 'seller_resolved' | 'item_resolved' | string;
+  title: string;
+  message: string;
+  pendingItemsCount: number;
+  pendingSellersCount: number;
+  timestampUtc: string;
+}
+
 function resolveChatHubUrl(): string {
   if (process.env.NEXT_PUBLIC_HUB_URL) {
     return process.env.NEXT_PUBLIC_HUB_URL;
@@ -36,6 +45,7 @@ export interface ChatHubHandlers {
   onChatError?: (evt: ChatErrorEvent) => void;
   onReceiveSupportMessage?: (msg: SupportMessageDto) => void;
   onSupportThreadUpdated?: (thread: SupportThreadDto) => void;
+  onStaffQueueUpdated?: (evt: StaffQueueAlertEvent) => void;
   onReconnected?: () => void;
 }
 
@@ -94,6 +104,13 @@ function attachCoreHubBindings(conn: signalR.HubConnection) {
 
   conn.on('SupportThreadUpdated', (thread: SupportThreadDto) => {
     activeListeners.forEach((h) => h.onSupportThreadUpdated?.(thread));
+  });
+
+  conn.on('StaffQueueUpdated', (evt: StaffQueueAlertEvent) => {
+    activeListeners.forEach((h) => h.onStaffQueueUpdated?.(evt));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sfm:staff-queue-updated', { detail: evt }));
+    }
   });
 
   conn.onreconnecting(() => {

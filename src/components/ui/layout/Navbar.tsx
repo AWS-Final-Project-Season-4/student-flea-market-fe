@@ -25,9 +25,10 @@ import { useCartStore } from '@/lib/cart-store';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { useThemeStore } from '@/lib/theme-store';
 import { useChatStore } from '@/lib/chat-store';
-import { startChatHub, stopChatHub } from '@/lib/chat-hub';
+import { startChatHub, stopChatHub, subscribeChatHub } from '@/lib/chat-hub';
 import { transactionsApi, TransactionDto } from '@/lib/transactions-api';
 import { exchangeApi, ExchangeRequestDto } from '@/lib/exchange-api';
+import { moderatorApi } from '@/lib/moderator-api';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { AuthRequiredModal, AuthRequiredReason } from '@/components/ui/auth/AuthRequiredModal';
 import { MiniChatWidget } from '@/components/ui/chat/MiniChatWidget';
@@ -237,9 +238,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
         }
         setLoadingNotifications(true);
         try {
-            const [txRes, exRes] = await Promise.allSettled([
+            const isStaffUser = Boolean(
+                currentUser.isAdmin ||
+                    currentUser.isModerator ||
+                    currentUser.isStaff ||
+                    currentUser.role === 1 ||
+                    currentUser.role === 3
+            );
+            const isAdminUser = Boolean(currentUser.isAdmin || currentUser.role === 1);
+
+            const [txRes, exRes, staffDashRes] = await Promise.allSettled([
                 transactionsApi.list({ page: 1, pageSize: 20 }),
                 exchangeApi.list({ page: 1, pageSize: 20 }),
+                isStaffUser ? moderatorApi.getDashboard() : Promise.resolve(null),
             ]);
             const nextList: Array<{
                 id: string;
@@ -249,6 +260,65 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                 href: string;
                 urgent?: boolean;
             }> = [];
+
+            if (staffDashRes.status === 'fulfilled' && staffDashRes.value) {
+                const dash = staffDashRes.value;
+                const nowIso = new Date().toISOString();
+
+                if (dash.pendingItemsCount > 0) {
+                    nextList.push({
+                        id: 'staff-pending-items',
+                        title:
+                            language === 'vi'
+                                ? `Có ${dash.pendingItemsCount} sản phẩm mới chờ duyệt`
+                                : `${dash.pendingItemsCount} product(s) awaiting approval`,
+                        subtitle:
+                            language === 'vi'
+                                ? 'Bấm để kiểm tra policy và duyệt hiển thị lên sàn'
+                                : 'Review policy compliance before publishing',
+                        time: nowIso,
+                        href: isAdminUser ? '/admin/items' : '/moderator/items',
+                        urgent: true,
+                    });
+                }
+
+                if (dash.pendingSellersCount > 0) {
+                    nextList.push({
+                        id: 'staff-pending-sellers',
+                        title:
+                            language === 'vi'
+                                ? `Có ${dash.pendingSellersCount} hồ sơ Seller chờ duyệt`
+                                : `${dash.pendingSellersCount} seller request(s) pending`,
+                        subtitle:
+                            language === 'vi'
+                                ? 'Sinh viên đăng ký mở quyền bán đang đợi xét duyệt'
+                                : 'Students requesting seller permission',
+                        time: nowIso,
+                        href: isAdminUser ? '/admin/listings' : '/moderator/sellers',
+                        urgent: true,
+                    });
+                }
+
+                const supportTotal =
+                    (dash.openSupportThreadsCount ?? 0) +
+                    (dash.inProgressSupportThreadsCount ?? 0);
+                if (supportTotal > 0) {
+                    nextList.push({
+                        id: 'staff-open-support',
+                        title:
+                            language === 'vi'
+                                ? `Có ${supportTotal} phiên hỗ trợ khách hàng`
+                                : `${supportTotal} customer support chat(s)`,
+                        subtitle:
+                            language === 'vi'
+                                ? 'Khách hàng đang chờ Moderator/Admin tư vấn'
+                                : 'Customers waiting for live support',
+                        time: nowIso,
+                        href: isAdminUser ? '/admin/support' : '/moderator/support',
+                        urgent: true,
+                    });
+                }
+            }
 
             if (txRes.status === 'fulfilled') {
                 const txItems: TransactionDto[] = Array.isArray(txRes.value)
@@ -426,11 +496,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
         const onFocus = () => void fetchOrderNotifications();
         window.addEventListener('focus', onFocus);
         window.addEventListener('sfm:notifications-refresh', onFocus);
+        const unsubscribe = subscribeChatHub({
+            onStaffQueueUpdated: () => {
+                void fetchOrderNotifications();
+            },
+        });
         return () => {
             window.clearTimeout(initialTimer);
             window.clearInterval(interval);
             window.removeEventListener('focus', onFocus);
             window.removeEventListener('sfm:notifications-refresh', onFocus);
+            unsubscribe();
         };
     }, [isInitialized, isAuthenticated, pathname, fetchOrderNotifications]);
 

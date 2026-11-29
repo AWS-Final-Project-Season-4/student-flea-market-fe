@@ -107,6 +107,25 @@ export const ProductModerationQueue: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
+  useEffect(() => {
+    const onQueueUpdated = () => {
+      void moderatorApi
+        .listItems({
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          keyword: keyword.trim() || undefined,
+          page: 1,
+          pageSize: 50,
+        })
+        .then((res) => {
+          setItems(res.items || []);
+          setTotalCount(res.totalCount || 0);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('sfm:staff-queue-updated', onQueueUpdated);
+    return () => window.removeEventListener('sfm:staff-queue-updated', onQueueUpdated);
+  }, [statusFilter, keyword]);
+
   const handleApprove = async (item: ModerationQueueItemDto) => {
     setBusyId(item.id);
     setErrorMsg(null);
