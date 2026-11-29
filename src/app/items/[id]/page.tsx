@@ -749,6 +749,32 @@ export default function ProductDetailPage() {
                 {/* Action Row: Owner Controls OR Buyer Actions */}
                 {isOwner ? (
                   <div className="pt-2 space-y-3">
+                    {item.status === 5 && (
+                      <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-xs text-amber-900 dark:text-amber-200">
+                        <p className="font-bold">
+                          {isVi ? '⏳ Tin đăng đang chờ Moderator duyệt' : '⏳ Pending Moderator Approval'}
+                        </p>
+                        <p className="mt-1 opacity-90">
+                          {isVi
+                            ? 'Sản phẩm hiện chỉ mình bạn xem được. Sau khi Moderator kiểm tra hợp lệ theo quy định sàn, tin sẽ tự động mở bán công khai.'
+                            : 'Only you and Moderators can view this listing until it passes policy review.'}
+                        </p>
+                      </div>
+                    )}
+
+                    {item.status === 6 && (
+                      <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-xs text-rose-900 dark:text-rose-200">
+                        <p className="font-bold">
+                          {isVi ? '❌ Tin đăng bị từ chối do chưa đạt quy định sàn' : '❌ Listing Rejected by Moderator'}
+                        </p>
+                        {item.rejectionReason && (
+                          <p className="mt-1">
+                            <strong>{isVi ? 'Lý do:' : 'Reason:'}</strong> {item.rejectionReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     <div className="rounded-2xl bg-[#FAF7F2] dark:bg-stone-800/70 border border-[#EADBCE] dark:border-stone-700 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-bold text-[#2A211B] dark:text-stone-100">

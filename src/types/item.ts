@@ -35,7 +35,16 @@ export interface ItemSummaryDto {
   primaryImageUrl?: string | null;
   favoriteCount: number;
   isFavorited: boolean;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
   createdAt: string;
+}
+
+export interface ItemImageDto {
+  id: string;
+  imageUrl: string;
+  isPrimary: boolean;
+  order: number;
 }
 
 export interface ItemDetailDto {
@@ -53,6 +62,8 @@ export interface ItemDetailDto {
   location: string;
   status: number;
   statusName: string;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
   category: CategoryDto;
   seller: {
     id: string;

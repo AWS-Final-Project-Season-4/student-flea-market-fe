@@ -137,19 +137,26 @@ function LoginForm() {
 
     const handleAuthSuccessRedirect = (authResult: AuthResultDto) => {
         setSuccessMessage(`Welcome back, ${authResult.user.fullName || authResult.user.email}! Redirecting...`);
-        const isStaffAccount = Boolean(
-            authResult.user.isStaff ||
+        const isAdminAccount = Boolean(
             authResult.user.isAdmin ||
-            authResult.user.isModerator ||
             authResult.user.roleName === 'Admin' ||
+            authResult.user.role === 1
+        );
+        const isModeratorAccount = Boolean(
+            authResult.user.isModerator ||
             authResult.user.roleName === 'Moderator' ||
-            authResult.user.role === 1 ||
             authResult.user.role === 3
         );
         setTimeout(() => {
-            if (isStaffAccount) {
+            if (isAdminAccount) {
                 router.push('/admin');
-            } else if (redirectPath && !redirectPath.startsWith('/admin')) {
+            } else if (isModeratorAccount) {
+                router.push('/moderator');
+            } else if (
+                redirectPath &&
+                !redirectPath.startsWith('/admin') &&
+                !redirectPath.startsWith('/moderator')
+            ) {
                 router.push(redirectPath);
             } else {
                 router.push('/');

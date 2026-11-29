@@ -155,8 +155,16 @@ function HomeContent() {
 
   // Handle newly created item posted from PostItemModal
   const handleItemCreated = (newItem: ItemDetailDto) => {
-    const product = mapDetailToProduct(newItem);
-    setProducts((prev) => [product, ...prev]);
+    if (newItem.status === 1) {
+      const product = mapDetailToProduct(newItem);
+      setProducts((prev) => [product, ...prev]);
+    } else {
+      setDeleteNotice(
+        language === 'vi'
+          ? `Đã gửi "${newItem.title}" chờ Moderator duyệt trước khi hiển thị công khai.`
+          : `"${newItem.title}" submitted for Moderator approval.`
+      );
+    }
   };
 
   // Handle click on Add to Cart button
