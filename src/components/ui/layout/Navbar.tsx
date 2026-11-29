@@ -273,6 +273,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                 href: '/transactions',
                                 urgent: true,
                             });
+                        } else if (tx.status === 8) {
+                            nextList.push({
+                                id: `tx-brefund-${tx.id}`,
+                                title:
+                                    language === 'vi'
+                                        ? tx.payment?.refundSubmittedAt
+                                            ? `Người bán đã hoàn tiền đơn ${shortCode}`
+                                            : `Đơn ${shortCode} đang chờ hoàn tiền`
+                                        : tx.payment?.refundSubmittedAt
+                                            ? `Refund sent for ${shortCode}`
+                                            : `Order ${shortCode} pending refund`,
+                                subtitle: tx.payment?.refundSubmittedAt
+                                    ? `${tx.item.title} — Kiểm tra tài khoản & xác nhận đã nhận tiền`
+                                    : `${tx.item.title} — Sản phẩm đã khóa cho tới khi hoàn tiền xong`,
+                                time: tx.createdAt,
+                                href: '/transactions',
+                                urgent: true,
+                            });
                         } else if (tx.status === 6 && !tx.hasUserConfirmed) {
                             nextList.push({
                                 id: `tx-await-${tx.id}`,
@@ -281,6 +299,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                         ? `${tx.initiator.fullName} đã đồng kiểm xong`
                                         : `${tx.initiator.fullName} confirmed inspection`,
                                 subtitle: `${shortCode} • ${tx.item.title} — Bấm xác nhận đã nhận tiền`,
+                                time: tx.createdAt,
+                                href: '/transactions',
+                                urgent: true,
+                            });
+                        } else if (tx.status === 8) {
+                            nextList.push({
+                                id: `tx-srefund-${tx.id}`,
+                                title:
+                                    language === 'vi'
+                                        ? `Đơn ${shortCode} đang chờ bạn hoàn tiền`
+                                        : `Order ${shortCode} awaits refund`,
+                                subtitle: `${tx.item.title} (${tx.amount.toLocaleString('vi-VN')} đ) — Sản phẩm đang tạm khóa`,
                                 time: tx.createdAt,
                                 href: '/transactions',
                                 urgent: true,
@@ -318,6 +348,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                         ? `Đơn ${shortCode} đang được giao`
                                         : `Order ${shortCode} is delivering`,
                                 subtitle: `${tx.item.title} — Đồng kiểm khi nhận hàng`,
+                                time: tx.createdAt,
+                                href: '/transactions',
+                                urgent: true,
+                            });
+                        } else if (tx.status === 8) {
+                            nextList.push({
+                                id: `tx-brefund-${tx.id}`,
+                                title:
+                                    language === 'vi'
+                                        ? tx.payment?.refundSubmittedAt
+                                            ? `Người bán đã hoàn tiền đơn ${shortCode}`
+                                            : `Đơn ${shortCode} đang chờ hoàn tiền`
+                                        : tx.payment?.refundSubmittedAt
+                                            ? `Refund sent for ${shortCode}`
+                                            : `Order ${shortCode} pending refund`,
+                                subtitle: tx.payment?.refundSubmittedAt
+                                    ? `${tx.item.title} — Kiểm tra tài khoản & xác nhận đã nhận tiền`
+                                    : `${tx.item.title} — Sản phẩm đã khóa cho tới khi hoàn tiền xong`,
                                 time: tx.createdAt,
                                 href: '/transactions',
                                 urgent: true,

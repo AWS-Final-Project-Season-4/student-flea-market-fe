@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   AlertTriangle,
@@ -21,6 +22,7 @@ import {
   PinOff,
   RotateCcw,
   Send,
+  ShieldAlert,
   Smile,
   X,
 } from 'lucide-react';
@@ -1033,6 +1035,53 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       ? `${msg.senderName} đã trả lời chính họ`
                       : `${msg.senderName} replied to themselves`
                 : null;
+
+            if (msg.messageType === 1) {
+              const rawText = msg.content ?? '';
+              const isAlert =
+                rawText.includes('TỪ CHỐI') ||
+                rawText.includes('HỦY') ||
+                rawText.includes('CHỜ HOÀN TIỀN');
+
+              return (
+                <div
+                  key={msg.id}
+                  ref={(el) => {
+                    messageRefs.current[msg.id] = el;
+                  }}
+                  className="flex justify-center my-1.5"
+                >
+                  <div
+                    className={`w-full max-w-[92%] sm:max-w-[82%] rounded-2xl border px-3.5 py-2.5 text-xs shadow-2xs space-y-1.5 ${
+                      isAlert
+                        ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/70 text-rose-900 dark:text-rose-200'
+                        : 'bg-[#FAF4EB] dark:bg-stone-800/90 border-[#DFCEBA] dark:border-stone-700 text-[#3B2E24] dark:text-stone-200'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      {isAlert ? (
+                        <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      ) : (
+                        <Package className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764] shrink-0 mt-0.5" />
+                      )}
+                      <p className="leading-relaxed break-words flex-1 font-medium">{rawText}</p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/5 dark:border-white/5 text-[10px]">
+                      <span className="opacity-70 tabular-nums">
+                        {formatMessageTime(msg.sentAt, isVi)}
+                      </span>
+                      <Link
+                        href="/transactions"
+                        className="font-bold text-[#B8652B] dark:text-[#F5A764] hover:underline"
+                      >
+                        {isVi ? 'Xem đơn hàng →' : 'View transaction →'}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <div

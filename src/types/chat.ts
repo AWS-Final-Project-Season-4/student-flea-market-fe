@@ -28,6 +28,8 @@ export interface MessageDto {
   content?: string | null;
   isDeleted: boolean;
   isRead: boolean;
+  messageType?: number; // 0 = Text, 1 = SystemOrder
+  relatedTransactionId?: string | null;
   sentAt: string;
   readAt?: string | null;
   editedAt?: string | null;
