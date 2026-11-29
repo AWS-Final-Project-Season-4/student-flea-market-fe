@@ -2,6 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { emitAppSync } from '@/lib/app-sync';
 
 interface BrandLogoProps {
   variant?: 'full' | 'compact' | 'icon';
@@ -18,6 +20,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   className = '',
   collapsed = false,
 }) => {
+  const router = useRouter();
   // Dimensions based on size
   const iconSizes = {
     sm: 'w-8 h-8 rounded-xl',
@@ -34,12 +37,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const handleLogoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (href === '/') {
       e.preventDefault();
-      if (typeof window !== 'undefined') {
-        if (window.location.pathname === '/' && !window.location.search) {
-          window.location.reload();
-        } else {
-          window.location.href = '/';
-        }
+      if (typeof window !== 'undefined' && window.location.pathname === '/' && !window.location.search) {
+        emitAppSync('items', 'notifications');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        router.push('/');
       }
     }
   };

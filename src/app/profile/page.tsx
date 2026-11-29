@@ -31,6 +31,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { Navbar } from '@/components/ui/layout/Navbar';
+import { emitAppSync, subscribeAppSync } from '@/lib/app-sync';
 import { SellerRequestCard } from '@/components/ui/seller/SellerRequestCard';
 import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
 import { formatItemCodeDisplay } from '@/types/item';
@@ -142,6 +143,7 @@ function ProfileContent() {
       if (updated.avatarUrl) await waitForImage(updated.avatarUrl);
       setFailedAvatarUrl(null);
       setUser(updated);
+      emitAppSync('profile');
       setAvatarNotice(isVi ? 'Đã cập nhật ảnh đại diện.' : 'Avatar updated.');
     } catch (err) {
       setAvatarNotice(null);
@@ -161,6 +163,7 @@ function ProfileContent() {
     setIsAvatarBusy(true);
     try {
       setUser(await removeAvatar());
+      emitAppSync('profile');
       setAvatarNotice(isVi ? 'Đã gỡ ảnh đại diện.' : 'Avatar removed.');
     } catch {
       setAvatarError(isVi ? 'Không gỡ được ảnh đại diện.' : 'Could not remove avatar.');
@@ -204,55 +207,75 @@ function ProfileContent() {
     if (!isInitialized || !isAuthenticated) return;
     let active = true;
 
-    itemsApi
-      .getMyItems({ page: 1, pageSize: 50 })
-      .then((res) => {
-        if (!active) return;
-        setMyItems(Array.isArray(res.items) ? res.items : []);
-        setMyItemsError(null);
-      })
-      .catch(() => {
-        if (!active) return;
-        setMyItemsError(
-          isVi ? 'Không thể tải danh sách tin đăng của bạn.' : 'Unable to load your listings.'
-        );
-      })
-      .finally(() => {
-        if (active) setIsLoadingMyItems(false);
-      });
+    const loadMyItems = (initial: boolean) => {
+      itemsApi
+        .getMyItems({ page: 1, pageSize: 50 })
+        .then((res) => {
+          if (!active) return;
+          setMyItems(Array.isArray(res.items) ? res.items : []);
+          setMyItemsError(null);
+        })
+        .catch(() => {
+          if (!active || !initial) return;
+          setMyItemsError(
+            isVi ? 'Không thể tải danh sách tin đăng của bạn.' : 'Unable to load your listings.'
+          );
+        })
+        .finally(() => {
+          if (active && initial) setIsLoadingMyItems(false);
+        });
+    };
 
-    profileApi
-      .getProfile()
-      .then((profile) => {
-        if (!active) return;
-        setUser(profile);
-        setFullName(profile.fullName || '');
-        setPhoneNumber(profile.phoneNumber || '');
-        setSchoolName(profile.schoolName || '');
-        setStudentCode(profile.studentCode || '');
-        setDormitory(profile.dormitory || '');
-        setCommonArea(profile.commonArea || '');
-        setProfileLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        const raw = err instanceof Error ? err.message : 'Unable to load latest profile from server.';
-        setProfileLoadError(raw);
-        if (user) {
-          setFullName(user.fullName || '');
-          setPhoneNumber(user.phoneNumber || '');
-          setSchoolName(user.schoolName || '');
-          setStudentCode(user.studentCode || '');
-          setDormitory(user.dormitory || '');
-          setCommonArea(user.commonArea || '');
-        }
-      })
-      .finally(() => {
-        if (active) setIsFetchingProfile(false);
-      });
+    const loadProfileData = (initial: boolean) => {
+      profileApi
+        .getProfile()
+        .then((profile) => {
+          if (!active) return;
+          setUser(profile);
+          if (initial) {
+            setFullName(profile.fullName || '');
+            setPhoneNumber(profile.phoneNumber || '');
+            setSchoolName(profile.schoolName || '');
+            setStudentCode(profile.studentCode || '');
+            setDormitory(profile.dormitory || '');
+            setCommonArea(profile.commonArea || '');
+          }
+          setProfileLoadError(null);
+        })
+        .catch((err: unknown) => {
+          if (!active || !initial) return;
+          const raw = err instanceof Error ? err.message : 'Unable to load latest profile from server.';
+          setProfileLoadError(raw);
+          if (user) {
+            setFullName(user.fullName || '');
+            setPhoneNumber(user.phoneNumber || '');
+            setSchoolName(user.schoolName || '');
+            setStudentCode(user.studentCode || '');
+            setDormitory(user.dormitory || '');
+            setCommonArea(user.commonArea || '');
+          }
+        })
+        .finally(() => {
+          if (active && initial) setIsFetchingProfile(false);
+        });
+    };
+
+    loadMyItems(true);
+    loadProfileData(true);
+
+    const unsubItems = subscribeAppSync(['items', 'transactions', 'seller'], () => loadMyItems(false));
+    const unsubProfile = subscribeAppSync(['seller'], () => loadProfileData(false));
+    const handleFocus = () => {
+      loadMyItems(false);
+      loadProfileData(false);
+    };
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       active = false;
+      unsubItems();
+      unsubProfile();
+      window.removeEventListener('focus', handleFocus);
     };
     // Intentionally omit `user` so updating store after save doesn't refetch unnecessarily
     // eslint-disable-next-line react-hooks/exhaustive-deps

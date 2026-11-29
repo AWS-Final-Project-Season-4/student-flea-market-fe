@@ -30,6 +30,7 @@ import { AuthRequiredModal, AuthRequiredReason } from '@/components/ui/auth/Auth
 import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
 import { SellerContactModal } from '@/components/ui/home/SellerContactModal';
 import { itemsApi } from '@/lib/items-api';
+import { subscribeAppSync } from '@/lib/app-sync';
 import { favoritesApi } from '@/lib/favorites-api';
 import { transactionsApi } from '@/lib/transactions-api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -105,35 +106,47 @@ export default function ProductDetailPage() {
     if (!itemId) return;
     let cancelled = false;
 
-    itemsApi
-      .getItemById(itemId)
-      .then((data) => {
-        if (cancelled) return;
-        setItem(data);
-        setSelectedImageIdx(0);
-        setQuantity(1);
-        setFetchError(null);
-        useItemInteractionStore.getState().setFavorite(data.id, {
-          isFavorited: data.isFavorited,
-          favoriteCount: data.favoriteCount,
+    const loadItem = (initial: boolean) => {
+      itemsApi
+        .getItemById(itemId)
+        .then((data) => {
+          if (cancelled) return;
+          setItem(data);
+          if (initial) {
+            setSelectedImageIdx(0);
+            setQuantity(1);
+          }
+          setFetchError(null);
+          useItemInteractionStore.getState().setFavorite(data.id, {
+            isFavorited: data.isFavorited,
+            favoriteCount: data.favoriteCount,
+          });
+        })
+        .catch((err: unknown) => {
+          if (cancelled || !initial) return;
+          setFetchError(
+            err instanceof Error
+              ? err.message
+              : isVi
+                ? 'Không thể tải thông tin sản phẩm.'
+                : 'Failed to load product details.'
+          );
+        })
+        .finally(() => {
+          if (!cancelled && initial) setIsLoading(false);
         });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setFetchError(
-          err instanceof Error
-            ? err.message
-            : isVi
-              ? 'Không thể tải thông tin sản phẩm.'
-              : 'Failed to load product details.'
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+    };
+
+    loadItem(true);
+
+    const refreshQuietly = () => loadItem(false);
+    const unsubSync = subscribeAppSync(['items', 'transactions'], refreshQuietly);
+    window.addEventListener('focus', refreshQuietly);
 
     return () => {
       cancelled = true;
+      unsubSync();
+      window.removeEventListener('focus', refreshQuietly);
     };
   }, [itemId, isVi]);
 

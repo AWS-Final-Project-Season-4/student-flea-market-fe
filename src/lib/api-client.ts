@@ -17,6 +17,54 @@ export const apiClient = axios.create({
   timeout: 15000,
 });
 
+export function isRequestTimeoutError(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  return (
+    err.code === 'ECONNABORTED' ||
+    err.code === 'ETIMEDOUT' ||
+    err.message.toLowerCase().includes('timeout')
+  );
+}
+
+export function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    if (isRequestTimeoutError(err)) {
+      return 'Request timed out. The server is taking longer than expected — please verify the updated status.';
+    }
+    if (err.code === 'ERR_NETWORK') {
+      return 'Unable to connect to backend server (verify http://localhost:5033).';
+    }
+
+    const data = err.response?.data as
+      | {
+          message?: string;
+          Message?: string;
+          errors?: Array<string | { message?: string }> | Record<string, string[]>;
+        }
+      | undefined;
+
+    const serverErrors = data?.errors;
+    if (Array.isArray(serverErrors) && serverErrors.length > 0) {
+      const joined = serverErrors
+        .map((item) => (typeof item === 'string' ? item : item?.message))
+        .filter(Boolean)
+        .join('. ');
+      if (joined) return joined;
+    } else if (serverErrors && typeof serverErrors === 'object') {
+      const joined = Object.values(serverErrors).flat().filter(Boolean).join('. ');
+      if (joined) return joined;
+    }
+
+    return data?.message || data?.Message || fallback;
+  }
+
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+
+  return fallback;
+}
+
 // Helper functions for auth storage (localStorage + cookies)
 export const getStoredAccessToken = (): string | null => {
   if (typeof window === 'undefined') return null;

@@ -1,4 +1,5 @@
 import { apiClient } from './api-client';
+import { emitAppSync } from './app-sync';
 import { extractAdminErrorMessage } from './admin-api';
 import type { ItemImageDto, PagedResult } from '@/types/item';
 import type { SupportMessageDto, SupportThreadDto } from '@/types/support';
@@ -74,6 +75,7 @@ export const moderatorApi = {
   async approveItem(id: string): Promise<ModerationQueueItemDto> {
     try {
       const res = await apiClient.post<ModerationQueueItemDto>(`/Moderator/items/${id}/approve`);
+      emitAppSync('staff-queue', 'items', 'notifications');
       return res.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to approve listing.'));
@@ -85,6 +87,7 @@ export const moderatorApi = {
       const res = await apiClient.post<ModerationQueueItemDto>(`/Moderator/items/${id}/reject`, {
         reason,
       });
+      emitAppSync('staff-queue', 'items', 'notifications');
       return res.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to reject listing.'));

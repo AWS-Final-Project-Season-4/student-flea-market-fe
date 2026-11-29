@@ -31,6 +31,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { useThemeStore } from '@/lib/theme-store';
 import { adminApi } from '@/lib/admin-api';
+import { subscribeAppSync } from '@/lib/app-sync';
 import { moderatorApi } from '@/lib/moderator-api';
 import { startChatHub, subscribeChatHub, StaffQueueAlertEvent } from '@/lib/chat-hub';
 import { StaffNotificationBell } from '@/components/ui/moderation/StaffNotificationBell';
@@ -138,11 +139,13 @@ async function fetchAdminQueueSnapshot() {
     void syncProfile();
     runRefresh();
 
+    const unsubSync = subscribeAppSync(['staff-queue', 'notifications'], runRefresh);
     window.addEventListener('focus', runRefresh);
     const interval = window.setInterval(runRefresh, 15000);
 
     return () => {
       active = false;
+      unsubSync();
       window.removeEventListener('focus', runRefresh);
       window.clearInterval(interval);
     };

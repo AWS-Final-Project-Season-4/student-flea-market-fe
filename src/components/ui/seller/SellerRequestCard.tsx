@@ -21,6 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/auth-store';
+import { emitAppSync, subscribeAppSync } from '@/lib/app-sync';
 import { useLanguageStore } from '@/lib/language-store';
 import { canUserSell, sellerApi } from '@/lib/seller-api';
 import { SellerStatusDto } from '@/types/auth';
@@ -36,6 +37,18 @@ function translateSellerMessage(raw: string, language: 'vi' | 'en'): string {
   const lower = raw.toLowerCase();
   if (lower.includes('unable to connect to backend server')) {
     return 'Không thể kết nối máy chủ backend (kiểm tra http://localhost:5033).';
+  }
+  if (lower.includes('request timed out')) {
+    return 'Máy chủ phản hồi chậm (quá thời gian chờ). Hệ thống đang kiểm tra lại trạng thái mới nhất cho bạn.';
+  }
+  if (lower.includes('unable to submit seller request')) {
+    return 'Không thể gửi yêu cầu mở quyền bán hàng. Vui lòng thử lại sau vài giây.';
+  }
+  if (lower.includes('unable to cancel seller request')) {
+    return 'Không thể hủy yêu cầu mở quyền bán hàng. Vui lòng thử lại.';
+  }
+  if (lower.includes('unable to load seller status') || lower.includes('unable to check seller status')) {
+    return 'Không thể kiểm tra trạng thái người bán. Vui lòng thử lại.';
   }
   return raw;
 }
@@ -87,6 +100,17 @@ export function SellerRequestCard({
     if (!isAuthenticated) return;
     let active = true;
 
+    const refreshQuietly = () => {
+      void Promise.allSettled([sellerApi.getStatus(), syncProfile()]).then(([statusRes]) => {
+        if (!active) return;
+        if (statusRes.status === 'fulfilled') {
+          setStatusData(statusRes.value);
+          syncUserSellerFields(statusRes.value);
+          setErrorMsg(null);
+        }
+      });
+    };
+
     sellerApi
       .getStatus()
       .then((res) => {
@@ -104,8 +128,13 @@ export function SellerRequestCard({
         if (active) setIsLoadingStatus(false);
       });
 
+    const unsubSync = subscribeAppSync(['profile', 'seller', 'staff-queue'], refreshQuietly);
+    window.addEventListener('focus', refreshQuietly);
+
     return () => {
       active = false;
+      unsubSync();
+      window.removeEventListener('focus', refreshQuietly);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
@@ -195,6 +224,29 @@ export function SellerRequestCard({
           : 'Seller request submitted! An Admin or Moderator will review it shortly.'
       );
     } catch (err: unknown) {
+      // Nếu request bị timeout sau khi BE đã kịp lưu DB, tự đồng bộ lại trạng thái thật để không bắt user F5.
+      try {
+        const [freshStatus] = await Promise.all([sellerApi.getStatus(), syncProfile()]);
+        setStatusData(freshStatus);
+        syncUserSellerFields(freshStatus);
+        if (freshStatus.sellerStatus === 1) {
+          emitAppSync('seller', 'profile', 'staff-queue', 'notifications');
+          setNote('');
+          setSuccessMsg(
+            isVi
+              ? 'Đã gửi yêu cầu mở quyền bán hàng! Admin sẽ xem xét và duyệt sớm nhất.'
+              : 'Seller request submitted! An Admin or Moderator will review it shortly.'
+          );
+          return;
+        }
+        if (freshStatus.canSell || freshStatus.sellerStatus === 2) {
+          emitAppSync('seller', 'profile');
+          onApproved?.();
+          return;
+        }
+      } catch {
+        // Keep original submit error if status recovery also fails.
+      }
       const raw = err instanceof Error ? err.message : 'Unable to submit seller request.';
       setErrorMsg(translateSellerMessage(raw, language));
     } finally {
@@ -214,6 +266,20 @@ export function SellerRequestCard({
         isVi ? 'Đã hủy yêu cầu đăng ký bán hàng.' : 'Seller request has been cancelled.'
       );
     } catch (err: unknown) {
+      try {
+        const [freshStatus] = await Promise.all([sellerApi.getStatus(), syncProfile()]);
+        setStatusData(freshStatus);
+        syncUserSellerFields(freshStatus);
+        if (freshStatus.sellerStatus === 0) {
+          emitAppSync('seller', 'profile', 'staff-queue', 'notifications');
+          setSuccessMsg(
+            isVi ? 'Đã hủy yêu cầu đăng ký bán hàng.' : 'Seller request has been cancelled.'
+          );
+          return;
+        }
+      } catch {
+        // Keep original cancel error if status recovery also fails.
+      }
       const raw = err instanceof Error ? err.message : 'Unable to cancel seller request.';
       setErrorMsg(translateSellerMessage(raw, language));
     } finally {
