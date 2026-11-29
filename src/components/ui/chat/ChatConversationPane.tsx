@@ -47,7 +47,7 @@ import {
   renderMessageContent,
   translateItemStatus,
 } from '@/lib/chat-formatters';
-import { formatItemCodeDisplay } from '@/data/mock-items';
+import { formatItemCodeDisplay } from '@/types/item';
 import { ConversationDto, MessageDto } from '@/types/chat';
 
 const QUICK_REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'] as const;

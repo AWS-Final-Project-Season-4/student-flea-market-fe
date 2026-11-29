@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { ProductItem } from '@/data/mock-items';
+import type { ProductItem } from '@/types/item';
 
 export interface CartProductItem extends ProductItem {
   selectedQuantity?: number;

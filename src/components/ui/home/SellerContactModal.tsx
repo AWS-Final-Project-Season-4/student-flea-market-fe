@@ -12,7 +12,7 @@ import {
     AlertCircle,
     ArrowRight,
 } from 'lucide-react';
-import { ProductItem, formatItemCodeDisplay } from '@/data/mock-items';
+import { ProductItem, formatItemCodeDisplay } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { chatApi } from '@/lib/chat-api';
 

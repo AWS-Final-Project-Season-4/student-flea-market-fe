@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Zap, Flame, Crown, QrCode, CheckCircle2, ArrowRight, Plus, AlertCircle } from 'lucide-react';
-import { ProductItem } from '@/data/mock-items';
+import { ProductItem } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 
 interface AdPromotionModalProps {

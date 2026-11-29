@@ -36,7 +36,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
-import { formatItemCodeDisplay, ProductItem } from '@/data/mock-items';
+import { formatItemCodeDisplay, ProductItem } from '@/types/item';
 import type { ItemDetailDto } from '@/types/item';
 
 const FALLBACK_IMAGE =

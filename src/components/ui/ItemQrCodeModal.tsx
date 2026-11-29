@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, QrCode, Copy, Check, Download, ShieldCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { ProductItem, formatItemCodeDisplay } from '@/data/mock-items';
+import { ProductItem, formatItemCodeDisplay } from '@/types/item';
 import { useLanguageStore } from '@/lib/language-store';
 
 interface ItemQrCodeModalProps {

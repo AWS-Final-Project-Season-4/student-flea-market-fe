@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Eye, Heart, MapPin, ShoppingCart, Trash2 } from 'lucide-react';
-import { ProductItem, formatItemCodeDisplay } from '@/data/mock-items';
+import { ProductItem, formatItemCodeDisplay } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { useAuthStore } from '@/lib/auth-store';
 import { favoritesApi } from '@/lib/favorites-api';

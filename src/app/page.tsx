@@ -13,7 +13,7 @@ import { Navbar } from '@/components/ui/layout/Navbar';
 import { HeroBanner } from '@/components/ui/home/HeroBanner';
 import { CategoryChips } from '@/components/ui/home/CategoryChips';
 import { ProductCard } from '@/components/ui/home/ProductCard';
-import { ProductItem } from '@/data/mock-items';
+import { ProductItem } from '@/types/item';
 import { ArrowRight, Search, Plus } from 'lucide-react';
 import { AuthPromptModal } from '@/components/ui/auth/AuthPromptModal';
 import { AuthRequiredModal } from '@/components/ui/auth/AuthRequiredModal';

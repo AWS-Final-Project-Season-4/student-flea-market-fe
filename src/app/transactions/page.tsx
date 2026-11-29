@@ -106,7 +106,7 @@ export default function TransactionsPage() {
 
   // VietQR & Bill Transfer Proof
   const [qrBankId, setQrBankId] = useState<string>('MB');
-  const [qrAccountNo, setQrAccountNo] = useState<string>('0901234567');
+  const [qrAccountNo, setQrAccountNo] = useState<string>('');
   const [billProofUrl, setBillProofUrl] = useState<string | null>(null);
   const [notifyChatOnBill, setNotifyChatOnBill] = useState<boolean>(true);
   const [previewBillUrl, setPreviewBillUrl] = useState<string | null>(null);
@@ -1417,27 +1417,38 @@ export default function TransactionsPage() {
                   type="text"
                   value={qrAccountNo}
                   onChange={(e) => setQrAccountNo(e.target.value)}
-                  placeholder="0901234567"
+                  placeholder={isVi ? 'Nhập STK người bán...' : 'Enter seller account no...'}
                   className="w-full px-3 py-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 font-mono"
                 />
               </div>
             </div>
 
             <div className="text-center space-y-3">
-              <div className="inline-block p-3 bg-white rounded-2xl border-2 border-[#EADBCE] shadow-inner">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getVietQrImageUrl({
-                    bankId: qrBankId,
-                    accountNo: qrAccountNo.trim() || '0901234567',
-                    amount: activeModalTx.amount,
-                    memo: `SFM ${activeModalTx.id.substring(0, 8).toUpperCase()}`,
-                    accountName: activeModalTx.counterparty.fullName,
-                  })}
-                  alt="VietQR Code"
-                  className="w-48 h-48 mx-auto object-contain rounded-xl"
-                />
-              </div>
+              {qrAccountNo.trim() ? (
+                <div className="inline-block p-3 bg-white rounded-2xl border-2 border-[#EADBCE] shadow-inner">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getVietQrImageUrl({
+                      bankId: qrBankId,
+                      accountNo: qrAccountNo.trim(),
+                      amount: activeModalTx.amount,
+                      memo: `SFM ${activeModalTx.id.substring(0, 8).toUpperCase()}`,
+                      accountName: activeModalTx.counterparty.fullName,
+                    })}
+                    alt="VietQR Code"
+                    className="w-48 h-48 mx-auto object-contain rounded-xl"
+                  />
+                </div>
+              ) : (
+                <div className="w-56 h-40 mx-auto rounded-2xl border-2 border-dashed border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/70 dark:bg-stone-800/60 flex flex-col items-center justify-center px-4 text-xs text-[#7A6D63] dark:text-stone-400">
+                  <QrCode className="w-8 h-8 text-[#C46A28] dark:text-[#F5A764] mb-2 opacity-80" />
+                  <p className="font-medium">
+                    {isVi
+                      ? 'Nhập đúng ngân hàng & số tài khoản người bán ở trên để tạo mã VietQR.'
+                      : 'Enter the seller bank and account number above to generate a VietQR code.'}
+                  </p>
+                </div>
+              )}
 
               <div className="space-y-1 text-xs">
                 <p className="font-extrabold text-base text-[#B8652B] dark:text-[#F5A764]">

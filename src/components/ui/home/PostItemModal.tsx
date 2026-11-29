@@ -24,7 +24,7 @@ import { SellerRequestCard } from '@/components/ui/seller/SellerRequestCard';
 import { CategoryDto, CreateItemRequestDto, ItemDetailDto } from '@/types/item';
 import { detectCategoryFromTitle, CategoryDetectorResult } from '@/lib/category-detector';
 import { searchPhotonAddresses } from '@/lib/location-search';
-import { formatItemCodeDisplay } from '@/data/mock-items';
+import { formatItemCodeDisplay } from '@/types/item';
 import {
   ALLOWED_IMAGE_TYPES,
   MAX_IMAGES_PER_ITEM,
