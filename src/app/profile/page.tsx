@@ -912,13 +912,21 @@ function ProfileContent() {
                               ? isVi
                                 ? 'Đã bán'
                                 : 'Sold'
-                              : isVi
-                                ? 'Đã gỡ'
-                                : 'Removed';
+                              : it.status === 5
+                                ? isVi
+                                  ? 'Chờ duyệt'
+                                  : 'Pending Review'
+                                : it.status === 6
+                                  ? isVi
+                                    ? 'Bị từ chối'
+                                    : 'Rejected'
+                                  : isVi
+                                    ? 'Đã gỡ'
+                                    : 'Removed';
                       const statusClass =
                         it.status === 1
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                          : it.status === 3
+                          : it.status === 3 || it.status === 5
                             ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                             : it.status === 4
                               ? 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
@@ -977,6 +985,13 @@ function ProfileContent() {
                                   {isVi ? 'SL:' : 'Qty:'} {it.quantity ?? 1}
                                 </span>
                               </div>
+
+                              {it.status === 6 && it.rejectionReason && (
+                                <p className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg px-2.5 py-1 mt-1">
+                                  <strong>{isVi ? 'Lý do từ chối:' : 'Rejected:'}</strong>{' '}
+                                  {it.rejectionReason}
+                                </p>
+                              )}
                             </div>
                           </div>
 

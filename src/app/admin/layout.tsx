@@ -13,8 +13,10 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   ExternalLink,
   FolderKanban,
+  Headphones,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -54,16 +56,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [totalUsersCount, setTotalUsersCount] = useState<number>(0);
   const [openReportsCount, setOpenReportsCount] = useState<number>(0);
 
-  const isStaff = Boolean(
-    user?.isStaff ||
-      user?.isAdmin ||
-      user?.isModerator ||
+  const isAdmin = Boolean(
+    user?.isAdmin ||
       user?.roleName === 'Admin' ||
-      user?.roleName === 'Moderator' ||
-      user?.role === 1 ||
-      user?.role === 3
+      user?.role === 1
   );
-  const isAuthorized = Boolean(isInitialized && isAuthenticated && isStaff);
+  const isModerator = Boolean(
+    !isAdmin &&
+      (user?.isModerator || user?.roleName === 'Moderator' || user?.role === 3)
+  );
+  const isAuthorized = Boolean(isInitialized && isAuthenticated && isAdmin);
 
   useEffect(() => {
     initAuth();
@@ -72,10 +74,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (!isInitialized) return;
-    if (!isAuthenticated || !isStaff) {
+    if (isAuthenticated && isModerator) {
+      router.replace('/moderator');
+      return;
+    }
+    if (!isAuthenticated || !isAdmin) {
       router.replace('/login?redirect=/admin&error=unauthorized_admin');
     }
-  }, [isAuthenticated, isStaff, isInitialized, router]);
+  }, [isAuthenticated, isAdmin, isModerator, isInitialized, router]);
 
   useEffect(() => {
     if (!isAuthorized) return;
@@ -130,12 +136,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="min-h-[100dvh] bg-[#FAF7F2] dark:bg-stone-950 flex flex-col items-center justify-center text-[#2A211B] dark:text-stone-100 font-sans p-4 transition-colors">
         <div className="w-12 h-12 border-4 border-[#C5A27D] dark:border-[#F5A764] border-t-transparent rounded-full animate-spin mb-4" />
         <h1 className="text-lg font-semibold tracking-wide">
-          {isVi ? 'Đang xác thực quyền Quản trị...' : 'Verifying Staff Access...'}
+          {isVi ? 'Đang xác thực quyền Quản trị...' : 'Verifying Administrator Access...'}
         </h1>
         <p className="text-xs text-[#6D5D52] dark:text-stone-400 mt-1">
           {isVi
-            ? 'Đang kiểm tra phân quyền truy cập (Admin / Moderator)'
-            : 'Checking role-based access control (Admin / Moderator)'}
+            ? 'Chỉ tài khoản Admin mới được truy cập khu vực này.'
+            : 'Checking role-based access control (Admin only)'}
         </p>
       </div>
     );
@@ -148,14 +154,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       icon: LayoutDashboard,
     },
     {
-      name: isVi ? 'Quản lý người dùng' : 'User Management',
+      name: isVi ? 'Quản lý User & Phân quyền Mod' : 'Users & Moderator Roles',
       href: '/admin/users',
       icon: Users,
       badge: totalUsersCount > 0 ? String(totalUsersCount) : undefined,
       badgeColor: 'bg-[#EDE3D5] dark:bg-stone-800 text-[#5E452F] dark:text-stone-300',
     },
     {
-      name: isVi ? 'Duyệt Seller & Tin đăng' : 'Sellers & Listings',
+      name: isVi ? 'Duyệt sản phẩm (Tiền kiểm)' : 'Product Moderation',
+      href: '/admin/items',
+      icon: ClipboardCheck,
+    },
+    {
+      name: isVi ? 'Duyệt Seller & Tin đang bán' : 'Sellers & Live Listings',
       href: '/admin/listings',
       icon: PackageCheck,
       badge:
@@ -165,6 +176,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             : `${pendingSellersCount} pending`
           : undefined,
       badgeColor: 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300',
+    },
+    {
+      name: isVi ? 'Tư vấn khách hàng' : 'Customer Support',
+      href: '/admin/support',
+      icon: Headphones,
     },
     {
       name: isVi ? 'Báo cáo & Vi phạm' : 'Reports & Violations',
@@ -188,14 +204,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const activeNav = navItems.find((n) => n.href === pathname);
   const staffDisplayName = user?.fullName || user?.username || (isVi ? 'Nhân sự' : 'Staff');
   const staffInitial = staffDisplayName.charAt(0).toUpperCase();
-  const isMod = user?.roleName === 'Moderator';
-  const staffRoleLabel = isVi
-    ? isMod
-      ? 'Kiểm duyệt viên'
-      : 'Quản trị viên'
-    : isMod
-      ? 'Moderator'
-      : 'Administrator';
+  const staffRoleLabel = isVi ? 'Quản trị viên (Full Quyền)' : 'Administrator';
 
   return (
     <div className="min-h-[100dvh] bg-[#FAF7F2] dark:bg-stone-950 flex font-sans text-[#2A211B] dark:text-stone-100 transition-colors">

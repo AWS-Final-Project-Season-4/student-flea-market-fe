@@ -15,6 +15,7 @@ import {
   UnreadCountEvent,
   UserTypingEvent,
 } from '@/types/chat';
+import type { SupportMessageDto, SupportThreadDto } from '@/types/support';
 
 function resolveChatHubUrl(): string {
   if (process.env.NEXT_PUBLIC_HUB_URL) {
@@ -33,6 +34,8 @@ export interface ChatHubHandlers {
   onNotifyUnreadCount?: (evt: UnreadCountEvent) => void;
   onUserTyping?: (evt: UserTypingEvent) => void;
   onChatError?: (evt: ChatErrorEvent) => void;
+  onReceiveSupportMessage?: (msg: SupportMessageDto) => void;
+  onSupportThreadUpdated?: (thread: SupportThreadDto) => void;
   onReconnected?: () => void;
 }
 
@@ -83,6 +86,14 @@ function attachCoreHubBindings(conn: signalR.HubConnection) {
 
   conn.on('ChatError', (evt: ChatErrorEvent) => {
     activeListeners.forEach((h) => h.onChatError?.(evt));
+  });
+
+  conn.on('ReceiveSupportMessage', (msg: SupportMessageDto) => {
+    activeListeners.forEach((h) => h.onReceiveSupportMessage?.(msg));
+  });
+
+  conn.on('SupportThreadUpdated', (thread: SupportThreadDto) => {
+    activeListeners.forEach((h) => h.onSupportThreadUpdated?.(thread));
   });
 
   conn.onreconnecting(() => {
@@ -268,6 +279,23 @@ export async function sendTypingViaHub(conversationId: string): Promise<void> {
       await connection.invoke('Typing', conversationId);
     } catch {
       // Typing indicator is ephemeral; ignore transient send errors
+    }
+  }
+}
+
+export async function joinSupportThreadHub(threadId: string): Promise<void> {
+  const conn = await startChatHub();
+  if (conn && conn.state === signalR.HubConnectionState.Connected) {
+    await conn.invoke('JoinSupportThread', threadId);
+  }
+}
+
+export async function leaveSupportThreadHub(threadId: string): Promise<void> {
+  if (connection && connection.state === signalR.HubConnectionState.Connected) {
+    try {
+      await connection.invoke('LeaveSupportThread', threadId);
+    } catch {
+      // Ignore leave errors when switching threads
     }
   }
 }

@@ -482,12 +482,16 @@ export const PostItemModal: React.FC<PostItemModalProps> = ({
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-stone-100 mb-1">
-              {language === 'vi' ? 'Đăng tin thành công!' : 'Item Listed Successfully!'}
+              {language === 'vi' ? 'Đã gửi tin chờ kiểm duyệt!' : 'Listing Submitted for Review!'}
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-stone-300 max-w-sm mb-4">
-              {language === 'vi'
-                ? 'Món đồ của bạn đã được đưa lên sàn và sẵn sàng để mọi người trao đổi.'
-                : 'Your listing is now live on Student Flea Market with a unique Smart ItemCode.'}
+              {createdItem.status === 1
+                ? language === 'vi'
+                  ? 'Món đồ của bạn đã được đưa lên sàn và sẵn sàng để mọi người trao đổi.'
+                  : 'Your listing is now live on Student Flea Market with a unique Smart ItemCode.'
+                : language === 'vi'
+                  ? 'Tin đăng đang chờ Moderator kiểm tra hợp lệ theo quy định sàn trước khi hiển thị công khai.'
+                  : 'Your listing is pending Moderator policy review before appearing publicly on the marketplace.'}
             </p>
 
             {uploadWarning && (

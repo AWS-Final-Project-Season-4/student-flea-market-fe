@@ -17,6 +17,7 @@ import {
     Settings,
     MessageCircle,
     Handshake,
+    Headphones,
     Bell,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/auth-store';
@@ -502,13 +503,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
     const cartCount = cartItems.length;
 
     const isAdmin = Boolean(
-        user?.isStaff ||
         user?.isAdmin ||
-        user?.isModerator ||
         user?.roleName === 'Admin' ||
-        user?.roleName === 'Moderator' ||
-        user?.role === 1 ||
-        user?.role === 3
+        user?.role === 1
+    );
+
+    const isModerator = Boolean(
+        !isAdmin &&
+        (user?.isModerator ||
+            user?.roleName === 'Moderator' ||
+            user?.role === 3)
     );
 
     const mobileMenuContent = isMobileMenuOpen ? (
@@ -521,6 +525,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                 >
                     <Shield className="w-4 h-4 text-[#855A3C] dark:text-[#E5C9A8]" />
                     <span>{t.navbar.adminPortal}</span>
+                </Link>
+            )}
+            {isModerator && (
+                <Link
+                    href="/moderator"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#FAF5EE] hover:bg-[#EFE3D3] dark:bg-stone-800 dark:hover:bg-stone-700 text-[#3B2A1E] dark:text-stone-100 border border-[#DBC6AE] dark:border-stone-600 text-center font-bold text-sm flex items-center justify-center gap-2"
+                >
+                    <Shield className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764]" />
+                    <span>{language === 'vi' ? 'Cổng Kiểm Duyệt (Moderator)' : 'Moderator Portal'}</span>
                 </Link>
             )}
             {/* Mobile: Post Ad (Đẩy tin bán gấp - Tính phí) */}
@@ -884,6 +898,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                         </Link>
                                     )}
 
+                                    {/* If Moderator: Direct Shortcut to Moderator Portal */}
+                                    {isModerator && (
+                                        <Link
+                                            href="/moderator"
+                                            aria-label={language === 'vi' ? 'Cổng Kiểm Duyệt' : 'Moderator Portal'}
+                                            title={language === 'vi' ? 'Cổng Kiểm Duyệt' : 'Moderator Portal'}
+                                            className={`flex items-center bg-[#FAF5EE] hover:bg-[#EFE3D3] dark:bg-stone-800 dark:hover:bg-stone-700 active:scale-95 text-[#3B2A1E] dark:text-stone-100 border border-[#DBC6AE] dark:border-stone-600 text-xs font-bold shadow-2xs transition-all duration-300 ${
+                                                isScrolled
+                                                    ? 'w-10 h-10 justify-center rounded-full p-0'
+                                                    : 'gap-1.5 px-3.5 py-2 rounded-xl'
+                                            }`}
+                                        >
+                                            <Shield className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764] shrink-0" />
+                                            {!isScrolled && (
+                                                <span className="whitespace-nowrap">
+                                                    {language === 'vi' ? 'Kiểm duyệt' : 'Moderator'}
+                                                </span>
+                                            )}
+                                        </Link>
+                                    )}
+
                                     {/* Post Ad Button (TÍNH PHÍ - ĐẨY TIN BÁN GẤP) */}
                                     {onPostAdClick ? (
                                         <button
@@ -1016,6 +1051,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                                         >
                                                             <Handshake className="w-4 h-4 text-[#B8652B] dark:text-[#F5A764]" />
                                                             <span>{language === 'vi' ? 'Đơn hàng & Đổi đồ' : 'Orders & Trades'}</span>
+                                                        </Link>
+
+                                                        {/* Customer Support */}
+                                                        <Link
+                                                            href="/support"
+                                                            role="menuitem"
+                                                            onClick={() => setIsProfileMenuOpen(false)}
+                                                            className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#2A211B] dark:text-stone-200 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition"
+                                                        >
+                                                            <Headphones className="w-4 h-4 text-[#B8652B] dark:text-[#F5A764]" />
+                                                            <span>{language === 'vi' ? 'Tư vấn & Hỗ trợ' : 'Support Desk'}</span>
                                                         </Link>
 
                                                         {/* Settings */}
