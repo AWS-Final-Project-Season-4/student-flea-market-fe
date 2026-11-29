@@ -5,6 +5,7 @@
 ///////////////////////////////////////////////////////////
 
 import { apiClient } from './api-client';
+import { emitAppSync } from './app-sync';
 
 export interface TradingPartyDto {
   id: string;
@@ -188,16 +189,19 @@ export function getVietQrImageUrl(params: {
 export const transactionsApi = {
   async createPurchase(dto: CreatePurchaseTransactionDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>('/Transactions/purchase', dto);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async createPurchaseDirect(dto: CreatePurchaseTransactionDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>('/Transactions/purchase', dto);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async createExchange(dto: CreateExchangeTransactionDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>('/Transactions/exchange', dto);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
@@ -222,21 +226,25 @@ export const transactionsApi = {
 
   async accept(id: string, dto?: AcceptTransactionDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/accept`, dto ?? {});
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async startDelivery(id: string, dto?: StartDeliveryDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/deliver`, dto ?? {});
+    emitAppSync('transactions', 'notifications');
     return res.data;
   },
 
   async complete(id: string): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/complete`);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async cancel(id: string, reason?: string): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/cancel`, { reason });
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
@@ -245,11 +253,13 @@ export const transactionsApi = {
     payload?: { transactionRef?: string; proofImageUrl?: string }
   ): Promise<PaymentDto> {
     const res = await apiClient.post<PaymentDto>(`/Transactions/${id}/payment`, payload ?? {});
+    emitAppSync('transactions', 'notifications');
     return res.data;
   },
 
   async confirmHandover(id: string, dto: ConfirmHandoverDto): Promise<HandoverConfirmationDto> {
     const res = await apiClient.post<HandoverConfirmationDto>(`/Transactions/${id}/handover`, dto);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
@@ -260,16 +270,19 @@ export const transactionsApi = {
 
   async submitRefund(id: string, dto?: SubmitRefundDto): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/refund/submit`, dto ?? {});
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async confirmRefundReceived(id: string): Promise<TransactionDto> {
     const res = await apiClient.post<TransactionDto>(`/Transactions/${id}/refund/confirm`);
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async reportTransaction(dto: CreateTransactionReportDto): Promise<{ id: string }> {
     const res = await apiClient.post<{ id: string }>('/Reports', dto);
+    emitAppSync('transactions', 'staff-queue', 'notifications');
     return res.data;
   },
 };

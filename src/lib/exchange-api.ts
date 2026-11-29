@@ -5,6 +5,7 @@
 ///////////////////////////////////////////////////////////
 
 import { apiClient } from './api-client';
+import { emitAppSync } from './app-sync';
 import { TradingPartyDto, TradingItemDto } from './transactions-api';
 
 export interface ExchangeRequestDto {
@@ -51,6 +52,7 @@ export interface ExchangeRequestListResponse {
 export const exchangeApi = {
   async create(dto: CreateExchangeRequestDto): Promise<ExchangeRequestDto> {
     const res = await apiClient.post<ExchangeRequestDto>('/ExchangeRequests', dto);
+    emitAppSync('transactions', 'notifications');
     return res.data;
   },
 
@@ -74,16 +76,19 @@ export const exchangeApi = {
 
   async accept(id: string, note?: string): Promise<ExchangeRequestDto> {
     const res = await apiClient.post<ExchangeRequestDto>(`/ExchangeRequests/${id}/accept`, { note });
+    emitAppSync('transactions', 'items', 'notifications');
     return res.data;
   },
 
   async reject(id: string, note?: string): Promise<ExchangeRequestDto> {
     const res = await apiClient.post<ExchangeRequestDto>(`/ExchangeRequests/${id}/reject`, { note });
+    emitAppSync('transactions', 'notifications');
     return res.data;
   },
 
   async cancel(id: string): Promise<ExchangeRequestDto> {
     const res = await apiClient.post<ExchangeRequestDto>(`/ExchangeRequests/${id}/cancel`);
+    emitAppSync('transactions', 'notifications');
     return res.data;
   },
 };

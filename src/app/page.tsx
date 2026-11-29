@@ -26,6 +26,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { itemsApi } from '@/lib/items-api';
+import { subscribeAppSync } from '@/lib/app-sync';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
 import { ItemDetailDto, ItemSearchQuery, ItemSummaryDto } from '@/types/item';
 
@@ -126,36 +127,51 @@ function HomeContent() {
       pageSize: 50,
     };
 
-    itemsApi
-      .searchItems(query)
-      .then((res) => {
-        if (!isCancelled) {
-          if (res && Array.isArray(res.items)) {
-            useItemInteractionStore.getState().seedFavorites(
-              res.items.map((it) => ({
-                id: it.id,
-                isFavorited: it.isFavorited,
-                favoriteCount: it.favoriteCount,
-              }))
-            );
-            const mapped = res.items.map(mapItemSummaryToProduct);
-            setProducts(mapped);
-          } else {
-            setProducts([]);
+    const fetchCatalog = (showSkeleton: boolean) => {
+      if (showSkeleton) {
+        setIsLoadingItems(true);
+      }
+      itemsApi
+        .searchItems(query)
+        .then((res) => {
+          if (!isCancelled) {
+            if (res && Array.isArray(res.items)) {
+              useItemInteractionStore.getState().seedFavorites(
+                res.items.map((it) => ({
+                  id: it.id,
+                  isFavorited: it.isFavorited,
+                  favoriteCount: it.favoriteCount,
+                }))
+              );
+              const mapped = res.items.map(mapItemSummaryToProduct);
+              setProducts(mapped);
+            } else {
+              setProducts([]);
+            }
+            setIsLoadingItems(false);
           }
-          setIsLoadingItems(false);
-        }
-      })
-      .catch((err) => {
-        if (!isCancelled) {
-          console.warn('Backend API searchItems error:', err);
-          setProducts([]);
-          setIsLoadingItems(false);
-        }
-      });
+        })
+        .catch((err) => {
+          if (!isCancelled) {
+            console.warn('Backend API searchItems error:', err);
+            if (showSkeleton) {
+              setProducts([]);
+            }
+            setIsLoadingItems(false);
+          }
+        });
+    };
+
+    fetchCatalog(false);
+
+    const refreshQuietly = () => fetchCatalog(false);
+    const unsubSync = subscribeAppSync(['items', 'transactions', 'seller'], refreshQuietly);
+    window.addEventListener('focus', refreshQuietly);
 
     return () => {
       isCancelled = true;
+      unsubSync();
+      window.removeEventListener('focus', refreshQuietly);
     };
   }, [selectedCategory, searchQuery]);
 

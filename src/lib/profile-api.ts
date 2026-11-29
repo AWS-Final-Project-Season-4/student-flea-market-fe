@@ -4,13 +4,13 @@
 //                                                       //
 ///////////////////////////////////////////////////////////
 
-import axios from 'axios';
 import {
   ChangePasswordRequestDto,
   UpdateProfileRequestDto,
   UserDto,
 } from '@/types/auth';
-import { apiClient } from './api-client';
+import { apiClient, extractApiErrorMessage } from './api-client';
+import { emitAppSync } from './app-sync';
 
 interface ChangePasswordApiResponse {
   success?: boolean;
@@ -21,39 +21,7 @@ interface ChangePasswordApiResponse {
 }
 
 export function extractProfileErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    if (err.code === 'ERR_NETWORK') {
-      return 'Unable to connect to backend server (verify http://localhost:5033).';
-    }
-
-    const data = err.response?.data as
-      | {
-          message?: string;
-          Message?: string;
-          errors?: Array<string | { message?: string }> | Record<string, string[]>;
-        }
-      | undefined;
-
-    const serverErrors = data?.errors;
-    if (Array.isArray(serverErrors) && serverErrors.length > 0) {
-      const joined = serverErrors
-        .map((item) => (typeof item === 'string' ? item : item?.message))
-        .filter(Boolean)
-        .join('. ');
-      if (joined) return joined;
-    } else if (serverErrors && typeof serverErrors === 'object') {
-      const joined = Object.values(serverErrors).flat().filter(Boolean).join('. ');
-      if (joined) return joined;
-    }
-
-    return data?.message || data?.Message || fallback;
-  }
-
-  if (err instanceof Error && err.message) {
-    return err.message;
-  }
-
-  return fallback;
+  return extractApiErrorMessage(err, fallback);
 }
 
 export const profileApi = {
@@ -69,6 +37,7 @@ export const profileApi = {
   async updateProfile(payload: UpdateProfileRequestDto): Promise<UserDto> {
     try {
       const response = await apiClient.put<UserDto>('/Profile', payload);
+      emitAppSync('profile', 'seller');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractProfileErrorMessage(err, 'Unable to update profile information.'));

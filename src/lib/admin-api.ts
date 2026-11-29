@@ -6,6 +6,7 @@
 
 import axios from 'axios';
 import { apiClient } from './api-client';
+import { emitAppSync } from './app-sync';
 import {
   AdminCategoryDto,
   AdminSellerRequestDto,
@@ -78,6 +79,7 @@ export const adminApi = {
       const response = await apiClient.post<AdminSellerRequestDto>(
         `/Admin/seller-requests/${userId}/approve`
       );
+      emitAppSync('staff-queue', 'seller', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to approve seller request.'));
@@ -90,6 +92,7 @@ export const adminApi = {
         `/Admin/seller-requests/${userId}/reject`,
         reason ? { reason } : {}
       );
+      emitAppSync('staff-queue', 'seller', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to reject seller request.'));
@@ -101,6 +104,7 @@ export const adminApi = {
       const response = await apiClient.post<AdminSellerRequestDto>(
         `/Admin/seller-requests/${userId}/revoke`
       );
+      emitAppSync('staff-queue', 'seller', 'items', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to revoke seller access.'));
@@ -129,6 +133,7 @@ export const adminApi = {
       const response = await apiClient.post<AdminUserDto>(`/Admin/users/${userId}/ban`, {
         reason,
       });
+      emitAppSync('staff-queue', 'items', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to ban user.'));
@@ -138,6 +143,7 @@ export const adminApi = {
   async unbanUser(userId: string): Promise<AdminUserDto> {
     try {
       const response = await apiClient.post<AdminUserDto>(`/Admin/users/${userId}/unban`);
+      emitAppSync('staff-queue', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to unban user.'));
@@ -211,6 +217,7 @@ export const adminApi = {
       const response = await apiClient.post<ModerationReportDto>(
         `/Admin/moderation/reports/${id}/reviewing`
       );
+      emitAppSync('staff-queue', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to update report status.'));
@@ -226,6 +233,7 @@ export const adminApi = {
         `/Admin/moderation/reports/${id}/resolve`,
         payload
       );
+      emitAppSync('staff-queue', 'transactions', 'items', 'notifications');
       return response.data;
     } catch (err: unknown) {
       throw new Error(extractAdminErrorMessage(err, 'Unable to resolve report.'));

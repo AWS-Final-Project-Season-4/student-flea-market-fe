@@ -29,6 +29,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/auth-store';
+import { subscribeAppSync } from '@/lib/app-sync';
 import { useCartStore } from '@/lib/cart-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { chatApi } from '@/lib/chat-api';
@@ -177,53 +178,63 @@ export default function TransactionsPage() {
     if (!isAuthenticated) return;
     let active = true;
 
-    if (activeTab === 'orders') {
-      transactionsApi
-        .list({ direction: directionFilter })
-        .then((res) => {
-          if (!active) return;
-          const list = Array.isArray(res) ? res : res.items || [];
-          setTransactions(list);
-          const currentUser = useAuthStore.getState().user;
-          if (currentUser) {
-            const removeFromCart = useCartStore.getState().removeFromCart;
-            for (const tx of list) {
-              if (tx.status === 5 && (tx.initiator.id || tx.initiator.userId) === currentUser.id) {
-                removeFromCart(currentUser.id, tx.item.id);
+    const loadCurrentTab = (initial: boolean) => {
+      if (activeTab === 'orders') {
+        transactionsApi
+          .list({ direction: directionFilter })
+          .then((res) => {
+            if (!active) return;
+            const list = Array.isArray(res) ? res : res.items || [];
+            setTransactions(list);
+            const currentUser = useAuthStore.getState().user;
+            if (currentUser) {
+              const removeFromCart = useCartStore.getState().removeFromCart;
+              for (const tx of list) {
+                if (tx.status === 5 && (tx.initiator.id || tx.initiator.userId) === currentUser.id) {
+                  removeFromCart(currentUser.id, tx.item.id);
+                }
               }
             }
-          }
-          setTransactionError(null);
-        })
-        .catch((err: unknown) => {
-          if (!active) return;
-          const msg = err instanceof Error ? err.message : 'Không thể tải danh sách giao dịch.';
-          setTransactionError(msg);
-        })
-        .finally(() => {
-          if (active) setLoadingTransactions(false);
-        });
-    } else {
-      exchangeApi
-        .list()
-        .then((res) => {
-          if (!active) return;
-          const list = Array.isArray(res) ? res : res.items || [];
-          setExchangeRequests(list);
-          setExchangeError(null);
-        })
-        .catch((err: unknown) => {
-          if (!active) return;
-          const msg = err instanceof Error ? err.message : 'Không thể tải yêu cầu đổi đồ.';
-          setExchangeError(msg);
-        })
-        .finally(() => {
-          if (active) setLoadingExchanges(false);
-        });
-    }
+            setTransactionError(null);
+          })
+          .catch((err: unknown) => {
+            if (!active || !initial) return;
+            const msg = err instanceof Error ? err.message : 'Không thể tải danh sách giao dịch.';
+            setTransactionError(msg);
+          })
+          .finally(() => {
+            if (active && initial) setLoadingTransactions(false);
+          });
+      } else {
+        exchangeApi
+          .list()
+          .then((res) => {
+            if (!active) return;
+            const list = Array.isArray(res) ? res : res.items || [];
+            setExchangeRequests(list);
+            setExchangeError(null);
+          })
+          .catch((err: unknown) => {
+            if (!active || !initial) return;
+            const msg = err instanceof Error ? err.message : 'Không thể tải yêu cầu đổi đồ.';
+            setExchangeError(msg);
+          })
+          .finally(() => {
+            if (active && initial) setLoadingExchanges(false);
+          });
+      }
+    };
+
+    loadCurrentTab(true);
+
+    const refreshQuietly = () => loadCurrentTab(false);
+    const unsubSync = subscribeAppSync(['transactions'], refreshQuietly);
+    window.addEventListener('focus', refreshQuietly);
 
     return () => {
       active = false;
+      unsubSync();
+      window.removeEventListener('focus', refreshQuietly);
     };
   }, [isAuthenticated, activeTab, directionFilter]);
 

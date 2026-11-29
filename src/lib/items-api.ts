@@ -5,6 +5,7 @@
 ///////////////////////////////////////////////////////////
 
 import { apiClient } from './api-client';
+import { emitAppSync } from './app-sync';
 import {
   CategoryDto,
   CreateItemRequestDto,
@@ -85,6 +86,7 @@ export const itemsApi = {
    */
   async createItem(payload: CreateItemRequestDto): Promise<ItemDetailDto> {
     const response = await apiClient.post<ItemDetailDto>('/Items/sell', payload);
+    emitAppSync('items', 'staff-queue', 'notifications');
     return response.data;
   },
 
@@ -93,6 +95,7 @@ export const itemsApi = {
    */
   async deleteItem(id: string): Promise<void> {
     await apiClient.delete(`/Items/sell/${id}`);
+    emitAppSync('items', 'staff-queue', 'notifications');
   },
 };
 
