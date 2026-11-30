@@ -23,6 +23,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Star,
   Truck,
   User,
   X,
@@ -44,6 +45,8 @@ import {
   exchangeApi,
 } from '@/lib/exchange-api';
 import { searchPhotonAddresses } from '@/lib/location-search';
+import { PendingReviewDto, reviewsApi } from '@/lib/reviews-api';
+import { TransactionReviewModal } from '@/components/ui/transactions/TransactionReviewModal';
 
 async function compressBillImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -90,6 +93,8 @@ export default function TransactionsPage() {
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestDto[]>([]);
   const [loadingExchanges, setLoadingExchanges] = useState<boolean>(false);
   const [exchangeError, setExchangeError] = useState<string | null>(null);
+  const [pendingReviews, setPendingReviews] = useState<PendingReviewDto[]>([]);
+  const [reviewTarget, setReviewTarget] = useState<PendingReviewDto | null>(null);
 
   const [activeModalTx, setActiveModalTx] = useState<TransactionDto | null>(null);
   const [modalType, setModalType] = useState<
@@ -133,12 +138,26 @@ export default function TransactionsPage() {
     initAuth();
   }, [initAuth]);
 
+  const refreshPendingReviews = useCallback(async (): Promise<PendingReviewDto[]> => {
+    if (!isAuthenticated) return [];
+    try {
+      const list = await reviewsApi.listPending();
+      setPendingReviews(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }, [isAuthenticated]);
+
   const fetchTransactions = useCallback(async () => {
     if (!isAuthenticated) return;
     setLoadingTransactions(true);
     setTransactionError(null);
     try {
-      const res = await transactionsApi.list({ direction: directionFilter });
+      const [res] = await Promise.all([
+        transactionsApi.list({ direction: directionFilter }),
+        refreshPendingReviews(),
+      ]);
       const list = Array.isArray(res) ? res : res.items || [];
       setTransactions(list);
       const currentUser = useAuthStore.getState().user;
@@ -156,7 +175,7 @@ export default function TransactionsPage() {
     } finally {
       setLoadingTransactions(false);
     }
-  }, [isAuthenticated, directionFilter]);
+  }, [isAuthenticated, directionFilter, refreshPendingReviews]);
 
   const fetchExchanges = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -180,6 +199,13 @@ export default function TransactionsPage() {
 
     const loadCurrentTab = (initial: boolean) => {
       if (activeTab === 'orders') {
+        void reviewsApi
+          .listPending()
+          .then((list) => {
+            if (active) setPendingReviews(list);
+          })
+          .catch(() => {});
+
         transactionsApi
           .list({ direction: directionFilter })
           .then((res) => {
@@ -465,7 +491,11 @@ export default function TransactionsPage() {
     }
     try {
       await transactionsApi.complete(txId);
-      await fetchTransactions();
+      const [, pending] = await Promise.all([fetchTransactions(), refreshPendingReviews()]);
+      const match = pending.find((p) => p.transactionId === txId);
+      if (match) {
+        setReviewTarget(match);
+      }
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Có lỗi khi hoàn thành đơn.');
     }
@@ -593,11 +623,18 @@ export default function TransactionsPage() {
             : `Inspection & handover confirmed! (${res.confirmedCount}/${res.requiredCount} parties confirmed).`
         );
       }
+      const completedTxId = res.isCompleted ? activeModalTx.id : null;
       setTimeout(() => {
         closeModal();
         setHandoverCode('');
         setHandoverNote('');
         void fetchTransactions();
+        if (completedTxId) {
+          void refreshPendingReviews().then((pending) => {
+            const match = pending.find((p) => p.transactionId === completedTxId);
+            if (match) setReviewTarget(match);
+          });
+        }
       }, 1400);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
@@ -827,6 +864,35 @@ export default function TransactionsPage() {
               </div>
             )}
 
+            {pendingReviews.length > 0 && (
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/85 dark:bg-amber-950/35 p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+                  <span>
+                    {isVi
+                      ? `Bạn có ${pendingReviews.length} giao dịch đã hoàn tất đang chờ đánh giá`
+                      : `${pendingReviews.length} completed transaction(s) waiting for your review`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {pendingReviews.slice(0, 4).map((pr) => (
+                    <button
+                      key={pr.transactionId}
+                      type="button"
+                      onClick={() => setReviewTarget(pr)}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-700 hover:border-[#C46A28] text-xs font-semibold text-[#2A211B] dark:text-stone-100 shadow-2xs transition cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 shrink-0" />
+                      <span className="truncate max-w-[180px]">{pr.itemTitle}</span>
+                      <span className="text-[11px] font-bold text-[#C46A28] dark:text-[#F5A764]">
+                        {isVi ? 'Đánh giá ngay →' : 'Rate now →'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {transactionError && (
               <div className="flex items-center gap-2 p-4 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 rounded-2xl text-xs sm:text-sm text-rose-700 dark:text-rose-300">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -873,7 +939,10 @@ export default function TransactionsPage() {
                     tx.status === 3 || tx.status === 4 || tx.status === 5 || tx.status === 8;
                   const isPendingRefund = tx.status === 8;
                   const isInspectionRejected = tx.status === 3;
+                  const isCompleted = tx.status === 5;
                   const isExternalShip = tx.deliveryMethod === 2;
+                  const pendingReview = pendingReviews.find((p) => p.transactionId === tx.id) ?? null;
+                  const canRateRole = isBuyer || tx.type === 2;
                   const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                     tx.meetingLatitude != null && tx.meetingLongitude != null
                       ? `${tx.meetingLatitude},${tx.meetingLongitude}`
@@ -1174,6 +1243,33 @@ export default function TransactionsPage() {
                               <XCircle className="w-3.5 h-3.5" />
                               <span>{isVi ? 'Hủy' : 'Cancel'}</span>
                             </button>
+                          )}
+
+                          {/* Completed (status 5) — Rate Seller / Exchange Partner */}
+                          {isCompleted && pendingReview && (
+                            <button
+                              type="button"
+                              onClick={() => setReviewTarget(pendingReview)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#E89650] to-[#F5A764] hover:from-[#DC833B] hover:to-[#EC954B] text-white shadow-xs transition cursor-pointer"
+                            >
+                              <Star className="w-3.5 h-3.5 fill-white text-white" />
+                              <span>
+                                {tx.type === 2
+                                  ? isVi
+                                    ? 'Đánh giá đối tác'
+                                    : 'Rate Partner'
+                                  : isVi
+                                    ? 'Đánh giá người bán'
+                                    : 'Rate Seller'}
+                              </span>
+                            </button>
+                          )}
+
+                          {isCompleted && !pendingReview && canRateRole && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{isVi ? 'Đã đánh giá' : 'Reviewed'}</span>
+                            </span>
                           )}
 
                           {/* PendingRefund (status 8) — Two-way refund actions */}
@@ -2344,6 +2440,21 @@ export default function TransactionsPage() {
           </div>
         </div>
       )}
+      <TransactionReviewModal
+        key={reviewTarget?.transactionId ?? 'closed'}
+        target={reviewTarget}
+        isVi={isVi}
+        onClose={() => setReviewTarget(null)}
+        onSubmitted={(review, txId) => {
+          setPendingReviews((prev) => prev.filter((p) => p.transactionId !== txId));
+          setReviewTarget(null);
+          setActionNotice(
+            isVi
+              ? `Đã gửi đánh giá ${review.rating} sao thành công! Cảm ơn bạn đã góp phần xây dựng uy tín sàn.`
+              : `Submitted ${review.rating}-star review! Thank you for keeping the community trustworthy.`
+          );
+        }}
+      />
     </div>
   );
 }

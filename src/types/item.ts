@@ -190,3 +190,29 @@ export const formatItemCodeDisplay = (code?: string): string => {
   return clean;
 };
 
+export const mapItemSummaryToProduct = (
+  item: ItemSummaryDto,
+  overrides?: Partial<ProductItem>
+): ProductItem => ({
+  id: item.id,
+  itemCode: item.itemCode,
+  sellerId: item.sellerId,
+  title: item.title,
+  price: item.price === 0 ? '0 VND (Free)' : `${item.price.toLocaleString('vi-VN')} VND`,
+  condition: item.conditionName || (item.condition <= 2 ? 'Like New' : 'Good'),
+  conditionVariant: item.condition <= 2 ? 'emerald' : 'orange',
+  location: item.location,
+  imageUrl:
+    item.primaryImageUrl ||
+    'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
+  category: item.categorySlug,
+  color: item.color,
+  quantity: item.quantity,
+  pendingQuantity: item.pendingQuantity,
+  availableQuantity: item.availableQuantity,
+  hasPendingRefund: item.hasPendingRefund,
+  favoriteCount: item.favoriteCount,
+  isFavorited: item.isFavorited,
+  ...overrides,
+});
+
