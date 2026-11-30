@@ -872,8 +872,14 @@ export const Navbar: React.FC = () => {
                                 <BrandLogo variant="full" collapsed={isScrolled} />
                             </div>
 
-                            {/* Right Action Cluster: Search Icon, Flag Language Button, Post Ad, Auth, Cart */}
-                            <div className={`flex items-center shrink-0 transition-[gap] duration-300 ${isScrolled ? 'gap-1 sm:gap-1.5' : 'gap-2 sm:gap-3'}`}>
+                            {/* Right Action Cluster: Search, Language, Actions */}
+                            <div
+                                className={`flex items-center transition-[gap] duration-300 ${
+                                    isScrolled
+                                        ? 'shrink-0 gap-1 sm:gap-1.5'
+                                        : 'flex-1 min-w-0 justify-end gap-2 sm:gap-3'
+                                }`}
+                            >
 
                                 {/* 1. SEARCH TRIGGER */}
                                 {/* Mobile Icon Button */}
@@ -897,8 +903,8 @@ export const Navbar: React.FC = () => {
                                     title={t.navbar.searchAria}
                                     className={`hidden sm:flex items-center rounded-full bg-slate-100/90 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border border-slate-200/80 dark:border-stone-700 text-[#6D5D52] dark:text-stone-300 hover:text-[#2A211B] dark:hover:text-stone-100 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer group shadow-2xs ${
                                         isScrolled
-                                            ? 'w-10 h-10 p-0 justify-center'
-                                            : 'gap-2 px-3.5 py-2 min-h-[40px] w-40 md:w-48 lg:w-60 xl:w-72'
+                                            ? 'w-10 h-10 p-0 justify-center shrink-0'
+                                            : 'gap-2.5 px-4 py-2 min-h-[40px] flex-1 min-w-[160px] max-w-md lg:max-w-lg sm:ml-2'
                                     }`}
                                 >
                                     <Search aria-hidden="true" className="w-4 h-4 text-[#6D5D52] dark:text-stone-400 group-hover:text-[#2A211B] dark:group-hover:text-stone-100 shrink-0 transition-colors" />
@@ -912,7 +918,7 @@ export const Navbar: React.FC = () => {
                                 </button>
 
                                 {/* 2. LANGUAGE SWITCHER WITH FLAG ICONS */}
-                                <div ref={languageDropdownRef} className="relative">
+                                <div ref={languageDropdownRef} className="relative shrink-0">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -974,10 +980,10 @@ export const Navbar: React.FC = () => {
                                 </div>
 
                                 {/* Divider for desktop */}
-                                <div className={`hidden md:block w-px h-6 bg-slate-200 dark:bg-stone-700 ${isScrolled ? 'mx-0' : 'mx-0.5'}`} />
+                                <div className={`hidden md:block shrink-0 w-px h-6 bg-slate-200 dark:bg-stone-700 ${isScrolled ? 'mx-0' : 'mx-0.5'}`} />
 
-                                {/* 3. DESKTOP ACTIONS: Admin, Post Ad, Auth, Cart */}
-                                <div className={`hidden md:flex items-center ${isScrolled ? 'gap-1 sm:gap-1.5' : 'gap-2 sm:gap-2.5'}`}>
+                                {/* 3. DESKTOP ACTIONS: Admin, Auth, Cart */}
+                                <div className={`hidden md:flex items-center shrink-0 ${isScrolled ? 'gap-1 sm:gap-1.5' : 'gap-2 sm:gap-2.5'}`}>
                                     {/* If Admin: Direct Shortcut to Admin Portal */}
                                     {isAdmin && (
                                         <Link
