@@ -2,6 +2,7 @@ export type AppSyncTopic =
   | 'profile'
   | 'seller'
   | 'items'
+  | 'favorites'
   | 'transactions'
   | 'notifications'
   | 'staff-queue';
@@ -10,6 +11,7 @@ const EVENT_MAP: Record<AppSyncTopic, string> = {
   profile: 'sfm:profile-updated',
   seller: 'sfm:seller-updated',
   items: 'sfm:items-updated',
+  favorites: 'sfm:favorites-updated',
   transactions: 'sfm:transactions-updated',
   notifications: 'sfm:notifications-refresh',
   'staff-queue': 'sfm:staff-queue-updated',

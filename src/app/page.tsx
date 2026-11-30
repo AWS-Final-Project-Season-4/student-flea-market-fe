@@ -27,31 +27,11 @@ import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { itemsApi } from '@/lib/items-api';
 import { subscribeAppSync } from '@/lib/app-sync';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
-import { ItemDetailDto, ItemSearchQuery, ItemSummaryDto } from '@/types/item';
-
-function mapItemSummaryToProduct(item: ItemSummaryDto): ProductItem {
-  return {
-    id: item.id,
-    itemCode: item.itemCode,
-    sellerId: item.sellerId,
-    title: item.title,
-    price: item.price === 0 ? '0 VND (Free)' : `${item.price.toLocaleString('vi-VN')} VND`,
-    condition: item.conditionName || (item.condition <= 2 ? 'Like New' : 'Good'),
-    conditionVariant: item.condition <= 2 ? 'emerald' : 'orange',
-    location: item.location,
-    imageUrl:
-      item.primaryImageUrl ||
-      'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
-    category: item.categorySlug,
-    color: item.color,
-    quantity: item.quantity,
-    pendingQuantity: item.pendingQuantity,
-    availableQuantity: item.availableQuantity,
-    hasPendingRefund: item.hasPendingRefund,
-    favoriteCount: item.favoriteCount,
-    isFavorited: item.isFavorited,
-  };
-}
+import {
+  ItemDetailDto,
+  ItemSearchQuery,
+  mapItemSummaryToProduct,
+} from '@/types/item';
 
 function mapDetailToProduct(item: ItemDetailDto): ProductItem {
   return {
@@ -141,7 +121,7 @@ function HomeContent() {
                   favoriteCount: it.favoriteCount,
                 }))
               );
-              const mapped = res.items.map(mapItemSummaryToProduct);
+              const mapped = res.items.map((it) => mapItemSummaryToProduct(it));
               setProducts(mapped);
             } else {
               setProducts([]);

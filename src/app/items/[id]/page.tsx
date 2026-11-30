@@ -32,6 +32,7 @@ import { SellerContactModal } from '@/components/ui/home/SellerContactModal';
 import { itemsApi } from '@/lib/items-api';
 import { subscribeAppSync } from '@/lib/app-sync';
 import { favoritesApi } from '@/lib/favorites-api';
+import { ReviewDto, reviewsApi } from '@/lib/reviews-api';
 import { transactionsApi } from '@/lib/transactions-api';
 import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
@@ -97,6 +98,8 @@ export default function ProductDetailPage() {
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isDeletingItem, setIsDeletingItem] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [sellerReviews, setSellerReviews] = useState<ReviewDto[]>([]);
+  const [sellerReviewTotal, setSellerReviewTotal] = useState<number>(0);
 
   useEffect(() => {
     initAuth();
@@ -121,6 +124,14 @@ export default function ProductDetailPage() {
             isFavorited: data.isFavorited,
             favoriteCount: data.favoriteCount,
           });
+          void reviewsApi
+            .listForUser(data.seller.id, 1, 6)
+            .then((revRes) => {
+              if (cancelled) return;
+              setSellerReviews(Array.isArray(revRes.items) ? revRes.items : []);
+              setSellerReviewTotal(revRes.totalCount ?? 0);
+            })
+            .catch(() => {});
         })
         .catch((err: unknown) => {
           if (cancelled || !initial) return;
@@ -990,6 +1001,85 @@ export default function ProductDetailPage() {
                     ? 'Người bán chưa bổ sung mô tả chi tiết cho sản phẩm này.'
                     : 'No detailed description provided by the seller.')}
               </p>
+            </section>
+
+            {/* Seller Reviews */}
+            <section className="bg-white dark:bg-stone-900 rounded-3xl border border-[#EADBCE] dark:border-stone-800 p-5 sm:p-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EADBCE] dark:border-stone-800 pb-3">
+                <div>
+                  <h2 className="font-serif text-lg sm:text-xl font-bold text-[#2A211B] dark:text-stone-100">
+                    {isVi
+                      ? `Đánh giá về người bán (${Math.max(ratingCount, sellerReviewTotal)})`
+                      : `Seller Reviews (${Math.max(ratingCount, sellerReviewTotal)})`}
+                  </h2>
+                  <p className="text-xs text-[#6D5D52] dark:text-stone-400 mt-0.5">
+                    {isVi
+                      ? `Tổng hợp nhận xét từ các giao dịch đã hoàn tất của ${item.seller.fullName}`
+                      : `Verified post-transaction feedback for ${item.seller.fullName}`}
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] dark:bg-stone-800 border border-[#EADBCE] dark:border-stone-700 text-xs font-bold">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span className="tabular-nums">
+                    {ratingAvg !== null ? ratingAvg.toFixed(1) : '0.0'} / 5.0
+                  </span>
+                </div>
+              </div>
+
+              {sellerReviews.length === 0 ? (
+                <p className="text-xs sm:text-sm text-[#7A6D63] dark:text-stone-400 py-4 text-center">
+                  {isVi
+                    ? 'Người bán chưa có đánh giá nào.'
+                    : 'No reviews yet for this seller.'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {sellerReviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-[#EADBCE] dark:border-stone-800 bg-[#FAF7F2]/60 dark:bg-stone-800/50 p-4 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-bold text-[#2A211B] dark:text-stone-100 truncate">
+                            {rev.reviewerName}
+                          </p>
+                          <p className="text-[11px] text-[#7A6D63] dark:text-stone-400 truncate">
+                            {isVi ? 'Sản phẩm:' : 'Item:'} {rev.itemTitle}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                s <= rev.rating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-stone-300 dark:text-stone-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {rev.comment && (
+                        <p className="text-xs text-[#2A211B] dark:text-stone-200 leading-relaxed whitespace-pre-wrap">
+                          {rev.comment}
+                        </p>
+                      )}
+
+                      <p className="text-[10px] text-[#8C7E74] dark:text-stone-400">
+                        {new Date(rev.createdAt).toLocaleDateString(isVi ? 'vi-VN' : 'en-US')}
+                        {rev.updatedAt
+                          ? isVi
+                            ? ' • Đã chỉnh sửa'
+                            : ' • Edited'
+                          : ''}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         )}

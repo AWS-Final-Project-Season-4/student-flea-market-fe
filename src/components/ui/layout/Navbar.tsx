@@ -18,6 +18,7 @@ import {
     MessageCircle,
     Handshake,
     Headphones,
+    Heart,
     Bell,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/auth-store';
@@ -662,7 +663,7 @@ export const Navbar: React.FC = () => {
                     <div className="text-xs font-semibold text-slate-700 dark:text-stone-300 px-1">
                         {t.navbar.signedInAs} {user.fullName || user.email}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                         <Link
                             href="/profile"
                             onClick={() => setIsMobileMenuOpen(false)}
@@ -670,6 +671,14 @@ export const Navbar: React.FC = () => {
                         >
                             <User className="w-3.5 h-3.5 text-[#B8652B] dark:text-[#F5A764]" />
                             <span>{language === 'vi' ? 'Hồ sơ' : 'Profile'}</span>
+                        </Link>
+                        <Link
+                            href="/favorites"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            className="w-full py-2 px-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-900 text-[#2A211B] dark:text-stone-100 text-center font-semibold text-xs flex items-center justify-center gap-1 hover:bg-[#F3E7DA] dark:hover:bg-stone-800 transition"
+                        >
+                            <Heart className="w-3.5 h-3.5 text-rose-500" />
+                            <span>{language === 'vi' ? 'Yêu thích' : 'Favorites'}</span>
                         </Link>
                         <Link
                             href="/transactions"
@@ -1113,6 +1122,17 @@ export const Navbar: React.FC = () => {
                                                             <span>{language === 'vi' ? 'Tin đăng của tôi' : 'My Listings'}</span>
                                                         </Link>
 
+                                                        {/* Favorites */}
+                                                        <Link
+                                                            href="/favorites"
+                                                            role="menuitem"
+                                                            onClick={() => setIsProfileMenuOpen(false)}
+                                                            className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#2A211B] dark:text-stone-200 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition"
+                                                        >
+                                                            <Heart className="w-4 h-4 text-rose-500" />
+                                                            <span>{language === 'vi' ? 'Sản phẩm yêu thích' : 'Saved Favorites'}</span>
+                                                        </Link>
+
                                                         {/* Transactions & Orders */}
                                                         <Link
                                                             href="/transactions"
@@ -1191,6 +1211,20 @@ export const Navbar: React.FC = () => {
                                                 {t.navbar.register}
                                             </Link>
                                         </>
+                                    )}
+
+                                    {/* Favorites Shortcut (Desktop) */}
+                                    {isAuthenticated && (
+                                        <Link
+                                            href="/favorites"
+                                            title={language === 'vi' ? 'Sản phẩm yêu thích' : 'Saved Favorites'}
+                                            aria-label={language === 'vi' ? 'Sản phẩm yêu thích' : 'Saved Favorites'}
+                                            className={`relative text-slate-700 dark:text-stone-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 rounded-full transition-colors flex items-center justify-center ${
+                                                isScrolled ? 'w-10 h-10 p-0' : 'p-2.5'
+                                            }`}
+                                        >
+                                            <Heart className="w-5 h-5" />
+                                        </Link>
                                     )}
 
                                     {/* Notification Bell with Popover (Desktop) */}
