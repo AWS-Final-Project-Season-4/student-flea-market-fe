@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -214,6 +214,8 @@ export function ProfileShowcase({
   // Media upload menus & state (owner)
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const avatarMenuRef = useRef<HTMLDivElement>(null);
+  const coverMenuRef = useRef<HTMLDivElement>(null);
   const [isAvatarMenuOpen, setIsAvatarMenuOpen] = useState(false);
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -222,6 +224,21 @@ export function ProfileShowcase({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAvatarMenuOpen && !isCoverMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (isAvatarMenuOpen && avatarMenuRef.current && !avatarMenuRef.current.contains(target)) {
+        setIsAvatarMenuOpen(false);
+      }
+      if (isCoverMenuOpen && coverMenuRef.current && !coverMenuRef.current.contains(target)) {
+        setIsCoverMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isAvatarMenuOpen, isCoverMenuOpen]);
 
   // Follow state (public viewer) — derived from props + optimistic override without effect syncing
   const [followOverride, setFollowOverride] = useState<{
@@ -658,41 +675,37 @@ export function ProfileShowcase({
 
       {/* ============================================================ HERO CARD */}
       <section className="rounded-3xl border border-[#EADBCE] dark:border-stone-800 bg-white dark:bg-stone-900 shadow-[0_8px_30px_rgba(195,170,140,0.14)] dark:shadow-none overflow-visible">
-        {/* Cover Banner */}
-        <div className="relative h-48 sm:h-60 md:h-64 rounded-t-3xl overflow-hidden bg-gradient-to-br from-[#F9E3C8] via-[#F2BE8A] to-[#C87434] dark:from-stone-800 dark:via-[#5E381B] dark:to-[#8C4D1E]">
-          {hasCover ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={profile.coverUrl!}
-              alt={isVi ? 'Ảnh bìa trang cá nhân' : 'Profile cover photo'}
-              onError={() => setFailedCoverUrl(profile.coverUrl ?? null)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0">
-              {/* Warm editorial diagonal lines & soft radial glow */}
-              <div
-                className="absolute inset-0 opacity-20"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(#2A211B 1px, transparent 1px)',
-                  backgroundSize: '20px 20px',
-                }}
+        {/* Cover Banner (inner wrapper clips background/image so popovers & buttons never clip) */}
+        <div className="relative h-48 sm:h-60 md:h-64 rounded-t-3xl">
+          <div className="absolute inset-0 rounded-t-3xl overflow-hidden bg-gradient-to-br from-[#F9E3C8] via-[#F2BE8A] to-[#C87434] dark:from-stone-800 dark:via-[#5E381B] dark:to-[#8C4D1E]">
+            {hasCover ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={profile.coverUrl!}
+                alt={isVi ? 'Ảnh bìa trang cá nhân' : 'Profile cover photo'}
+                onError={() => setFailedCoverUrl(profile.coverUrl ?? null)}
+                className="w-full h-full object-cover"
               />
-              <div className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-white/20 blur-2xl" />
-              <div className="absolute left-5 top-4 hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-stone-900/80 backdrop-blur-xs border border-white/60 dark:border-stone-700 text-xs font-semibold text-[#5E3A1E] dark:text-[#F5A764]">
-                <Store className="w-3.5 h-3.5" />
-                <span>Student Flea Market • {profile.schoolName || (isVi ? 'Chợ đồ sinh viên' : 'Campus Marketplace')}</span>
+            ) : (
+              <div className="absolute inset-0">
+                <div
+                  className="absolute inset-0 opacity-20"
+                  style={{
+                    backgroundImage: 'radial-gradient(#2A211B 1px, transparent 1px)',
+                    backgroundSize: '20px 20px',
+                  }}
+                />
+                <div className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-white/20 blur-2xl" />
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Soft bottom legibility scrim */}
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" />
+            {/* Soft bottom legibility scrim */}
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" />
+          </div>
 
           {/* Cover Upload Control (Owner only) */}
           {isOwner && (
-            <div className="absolute right-4 bottom-4 z-20">
+            <div ref={coverMenuRef} className="absolute right-4 bottom-4 z-20">
               <input
                 ref={coverInputRef}
                 type="file"
@@ -707,7 +720,13 @@ export function ProfileShowcase({
               <button
                 type="button"
                 disabled={isUploadingCover}
-                onClick={() => setIsCoverMenuOpen((v) => !v)}
+                onClick={() => {
+                  if (!hasCover) {
+                    coverInputRef.current?.click();
+                  } else {
+                    setIsCoverMenuOpen((v) => !v);
+                  }
+                }}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/95 dark:bg-stone-900/90 hover:bg-white dark:hover:bg-stone-800 border border-[#EADBCE] dark:border-stone-700 text-xs font-bold text-[#2A211B] dark:text-stone-100 shadow-md transition cursor-pointer disabled:opacity-60"
               >
                 <Camera className="w-3.5 h-3.5 text-[#C46A28] dark:text-[#F5A764]" />
@@ -722,8 +741,8 @@ export function ProfileShowcase({
                 </span>
               </button>
 
-              {isCoverMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-xl py-1.5 z-30">
+              {hasCover && isCoverMenuOpen && (
+                <div className="absolute right-0 bottom-full mb-2 w-48 rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-xl py-1.5 z-30">
                   <button
                     type="button"
                     onClick={() => coverInputRef.current?.click()}
@@ -732,16 +751,14 @@ export function ProfileShowcase({
                     <ImagePlus className="w-3.5 h-3.5 text-[#C46A28] dark:text-[#F5A764]" />
                     <span>{isVi ? 'Tải ảnh bìa mới' : 'Upload new cover'}</span>
                   </button>
-                  {hasCover && (
-                    <button
-                      type="button"
-                      onClick={() => void handleRemoveImage('cover')}
-                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{isVi ? 'Gỡ ảnh bìa' : 'Remove cover'}</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleRemoveImage('cover')}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{isVi ? 'Gỡ ảnh bìa' : 'Remove cover'}</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -753,7 +770,7 @@ export function ProfileShowcase({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5">
               {/* Overlapping Avatar */}
-              <div className="relative -mt-14 sm:-mt-16 shrink-0 self-start">
+              <div ref={avatarMenuRef} className="relative -mt-14 sm:-mt-16 shrink-0 self-start">
                 <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full ring-4 ring-white dark:ring-stone-900 bg-gradient-to-br from-[#E89650] to-[#C46A28] flex items-center justify-center text-white text-4xl font-bold shadow-lg overflow-hidden">
                   {hasAvatar ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -784,14 +801,20 @@ export function ProfileShowcase({
                     <button
                       type="button"
                       disabled={isUploadingAvatar}
-                      onClick={() => setIsAvatarMenuOpen((v) => !v)}
+                      onClick={() => {
+                        if (!hasAvatar) {
+                          avatarInputRef.current?.click();
+                        } else {
+                          setIsAvatarMenuOpen((v) => !v);
+                        }
+                      }}
                       aria-label={isVi ? 'Cập nhật ảnh đại diện' : 'Update avatar'}
                       className="absolute right-1 bottom-1 w-9 h-9 rounded-full bg-white dark:bg-stone-800 border border-[#EADBCE] dark:border-stone-700 shadow-md flex items-center justify-center text-[#2A211B] dark:text-stone-100 hover:bg-[#FAF7F2] dark:hover:bg-stone-700 transition cursor-pointer disabled:opacity-60"
                     >
                       <Camera className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764]" />
                     </button>
 
-                    {isAvatarMenuOpen && (
+                    {hasAvatar && isAvatarMenuOpen && (
                       <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-48 rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-xl py-1.5 z-30">
                         <button
                           type="button"
