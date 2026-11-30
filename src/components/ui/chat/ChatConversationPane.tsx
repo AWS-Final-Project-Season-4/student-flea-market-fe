@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -69,6 +70,36 @@ interface ChatConversationPaneProps {
   onConversationUnreadCleared?: (convId: string) => void;
 }
 
+interface FloatingPopoverAnchor {
+  left: number;
+  top: number;
+  bottom: number;
+  openUpward: boolean;
+  caretLeft: number;
+}
+
+function computePopoverAnchor(
+  btnEl: HTMLElement,
+  popWidth: number,
+  estimatedHeight: number
+): FloatingPopoverAnchor {
+  const rect = btnEl.getBoundingClientRect();
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const triggerCenterX = rect.left + rect.width / 2;
+  const desiredLeft = rect.left - 14;
+  const clampedLeft = Math.max(8, Math.min(desiredLeft, vw - popWidth - 8));
+  const openUpward = rect.top >= estimatedHeight + 16;
+  const caretLeft = Math.max(12, Math.min(popWidth - 22, triggerCenterX - clampedLeft - 5));
+
+  return {
+    left: clampedLeft,
+    top: rect.top,
+    bottom: rect.bottom,
+    openUpward,
+    caretLeft,
+  };
+}
+
 export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   conversation,
   currentUserId,
@@ -100,7 +131,9 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const [editingTarget, setEditingTarget] = useState<MessageDto | null>(null);
   const [reportTarget, setReportTarget] = useState<MessageDto | null>(null);
   const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<FloatingPopoverAnchor | null>(null);
   const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
+  const [reactAnchor, setReactAnchor] = useState<FloatingPopoverAnchor | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState<boolean>(false);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
@@ -141,23 +174,29 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
 
   useEffect(() => {
     if (!openMenuMsgId && !openReactMsgId) return;
+    const closePopovers = () => {
+      setOpenMenuMsgId(null);
+      setMenuAnchor(null);
+      setOpenReactMsgId(null);
+      setReactAnchor(null);
+    };
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-msg-menu="true"]')) return;
-      setOpenMenuMsgId(null);
-      setOpenReactMsgId(null);
+      closePopovers();
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpenMenuMsgId(null);
-        setOpenReactMsgId(null);
+        closePopovers();
       }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', closePopovers);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', closePopovers);
     };
   }, [openMenuMsgId, openReactMsgId]);
 
@@ -685,6 +724,16 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const lastOwnMsgId =
     [...messages].reverse().find((m) => m.senderId === currentUserId)?.id || null;
 
+  const activeReactMsg = openReactMsgId
+    ? messages.find((m) => m.id === openReactMsgId && !m.isDeleted) ?? null
+    : null;
+  const activeMenuMsg = openMenuMsgId
+    ? messages.find((m) => m.id === openMenuMsgId && !m.isDeleted) ?? null
+    : null;
+  const activeReactMyEmoji =
+    activeReactMsg?.reactions?.find((r) => r.userId === currentUserId)?.emoji ?? null;
+  const activeMenuIsMine = activeMenuMsg?.senderId === currentUserId;
+
   return (
     <>
       {/* Conversation Header */}
@@ -954,7 +1003,15 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
       {/* Messages Stream */}
       <div
         ref={messagesContainerRef}
-        className={`flex-1 min-h-0 overflow-y-auto space-y-3 bg-[#FAF7F2]/35 dark:bg-stone-950/60 ${
+        onScroll={() => {
+          if (openMenuMsgId || openReactMsgId) {
+            setOpenMenuMsgId(null);
+            setMenuAnchor(null);
+            setOpenReactMsgId(null);
+            setReactAnchor(null);
+          }
+        }}
+        className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-3 bg-[#FAF7F2]/35 dark:bg-stone-950/60 ${
           compact ? 'p-3' : 'p-4 sm:p-5'
         }`}
       >
@@ -988,15 +1045,12 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
               : 'No messages yet. Say hello to start the conversation!'}
           </div>
         ) : (
-          messages.map((msg, idx) => {
+          messages.map((msg) => {
             const isMine = msg.senderId === currentUserId;
             const showReadReceipt = isMine && msg.id === lastOwnMsgId;
             const menuOpen = openMenuMsgId === msg.id;
             const reactOpen = openReactMsgId === msg.id;
             const isHighlighted = highlightedMsgId === msg.id;
-            const openMenuDownward = idx < 2;
-            const myReactionEmoji =
-              msg.reactions?.find((r) => r.userId === currentUserId)?.emoji ?? null;
             const groupedReactions = (msg.reactions ?? []).reduce<
               Array<{ emoji: string; count: number; names: string[]; includesMe: boolean }>
             >((acc, r) => {
@@ -1124,16 +1178,16 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                 )}
 
                 <div
-                  className={`group relative z-10 flex items-center gap-1 max-w-full ${
-                    isMine ? 'flex-row-reverse' : 'flex-row'
-                  }`}
+                  className={`group relative flex items-center gap-1 max-w-full ${
+                    menuOpen || reactOpen ? 'z-40' : 'z-10'
+                  } ${isMine ? 'flex-row-reverse' : 'flex-row'}`}
                 >
                   <div
                     className={`${
                       compact
-                        ? 'max-w-[84%] px-3 py-2 text-xs'
+                        ? 'max-w-[76%] px-3 py-2 text-xs'
                         : 'max-w-[78%] sm:max-w-[68%] px-3.5 py-2.5 text-xs sm:text-sm'
-                    } min-w-0 rounded-2xl leading-relaxed whitespace-pre-wrap break-words shadow-2xs transition-all ${
+                    } min-w-0 rounded-2xl leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-2xs transition-all ${
                       isHighlighted
                         ? 'ring-2 ring-[#C46A28] dark:ring-[#F5A764] ring-offset-2 ring-offset-[#FAF7F2] dark:ring-offset-stone-950'
                         : ''
@@ -1156,13 +1210,25 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
 
                   {/* Messenger-style Reaction + Quick Reply + Action Popover Trigger */}
                   {!msg.isDeleted && (
-                    <div className="relative flex items-center gap-0.5 shrink-0" data-msg-menu="true">
+                    <div
+                      className={`flex items-center gap-0.5 shrink-0 ${
+                        isMine ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                      data-msg-menu="true"
+                    >
                       <button
                         type="button"
                         disabled={busyMessageId === msg.id}
-                        onClick={() => {
+                        onClick={(e) => {
                           setOpenMenuMsgId(null);
-                          setOpenReactMsgId((prev) => (prev === msg.id ? null : msg.id));
+                          setMenuAnchor(null);
+                          if (openReactMsgId === msg.id) {
+                            setOpenReactMsgId(null);
+                            setReactAnchor(null);
+                          } else {
+                            setReactAnchor(computePopoverAnchor(e.currentTarget, 212, 46));
+                            setOpenReactMsgId(msg.id);
+                          }
                         }}
                         title={isVi ? 'Thả cảm xúc' : 'React'}
                         aria-label={isVi ? 'Thả cảm xúc cho tin nhắn' : 'React to message'}
@@ -1175,36 +1241,6 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       >
                         <Smile className="w-3.5 h-3.5" />
                       </button>
-
-                      {reactOpen && (
-                        <div
-                          role="toolbar"
-                          aria-label={isVi ? 'Chọn cảm xúc' : 'Choose reaction'}
-                          className={`absolute z-30 flex items-center gap-1 px-2 py-1 rounded-full border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-xl animate-in fade-in zoom-in-95 duration-100 ${
-                            openMenuDownward ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-                          } ${isMine ? 'right-0' : 'left-0'}`}
-                        >
-                          {QUICK_REACTIONS.map((emoji) => {
-                            const activeEmoji = myReactionEmoji === emoji;
-                            return (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => void handleToggleReaction(msg, emoji)}
-                                aria-label={emoji}
-                                aria-pressed={activeEmoji}
-                                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-sm sm:text-base transition hover:scale-125 active:scale-95 cursor-pointer ${
-                                  activeEmoji
-                                    ? 'bg-[#FBD6B0]/70 dark:bg-[#F5A764]/25 ring-1 ring-[#C46A28] dark:ring-[#F5A764]'
-                                    : 'hover:bg-[#FAF7F2] dark:hover:bg-stone-800'
-                                }`}
-                              >
-                                {emoji}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
 
                       <button
                         type="button"
@@ -1224,9 +1260,16 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       <button
                         type="button"
                         disabled={busyMessageId === msg.id}
-                        onClick={() => {
+                        onClick={(e) => {
                           setOpenReactMsgId(null);
-                          setOpenMenuMsgId((prev) => (prev === msg.id ? null : msg.id));
+                          setReactAnchor(null);
+                          if (openMenuMsgId === msg.id) {
+                            setOpenMenuMsgId(null);
+                            setMenuAnchor(null);
+                          } else {
+                            setMenuAnchor(computePopoverAnchor(e.currentTarget, 176, 176));
+                            setOpenMenuMsgId(msg.id);
+                          }
                         }}
                         aria-label={isVi ? 'Tùy chọn tin nhắn' : 'Message actions'}
                         aria-expanded={menuOpen}
@@ -1238,85 +1281,6 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       >
                         <MoreHorizontal className="w-4 h-4" />
                       </button>
-
-                      {menuOpen && (
-                        <div
-                          role="menu"
-                          className={`absolute z-30 w-40 sm:w-44 rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-xl py-1.5 text-xs font-medium text-[#2A211B] dark:text-stone-100 animate-in fade-in zoom-in-95 duration-100 ${
-                            openMenuDownward ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-                          } ${isMine ? 'right-0' : 'left-0'}`}
-                        >
-                          {isMine && (
-                            <>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleStartEdit(msg)}
-                                className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                                <span>{isVi ? 'Chỉnh sửa' : 'Edit'}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => void handleRecallMessage(msg)}
-                                className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                                <span>{isVi ? 'Thu hồi' : 'Unsend'}</span>
-                              </button>
-                            </>
-                          )}
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => void handleCopyMessage(msg)}
-                            className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-                          >
-                            <Copy className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                            <span>{isVi ? 'Sao chép' : 'Copy'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => void handleTogglePinMessage(msg)}
-                            className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-                          >
-                            {msg.isPinned ? (
-                              <>
-                                <PinOff className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                                <span>{isVi ? 'Bỏ ghim' : 'Unpin'}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Pin className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                                <span>{isVi ? 'Ghim' : 'Pin'}</span>
-                              </>
-                            )}
-                          </button>
-
-                          {!isMine && (
-                            <div className="mt-1 pt-1 border-t border-[#EFE8DD] dark:border-stone-800">
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuMsgId(null);
-                                  setReportTarget(msg);
-                                }}
-                                className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                              >
-                                <Flag className="w-3.5 h-3.5" />
-                                <span>{isVi ? 'Báo cáo' : 'Report'}</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -1533,6 +1497,142 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
         onClose={() => setReportTarget(null)}
         onSubmit={handleSubmitReportMessage}
       />
+
+      {typeof document !== 'undefined' &&
+        activeReactMsg &&
+        reactAnchor &&
+        createPortal(
+          <div
+            role="toolbar"
+            data-msg-menu="true"
+            aria-label={isVi ? 'Chọn cảm xúc' : 'Choose reaction'}
+            style={{
+              left: reactAnchor.left,
+              top: reactAnchor.openUpward ? reactAnchor.top - 10 : reactAnchor.bottom + 10,
+              transform: reactAnchor.openUpward ? 'translateY(-100%)' : undefined,
+            }}
+            className="fixed z-[70] flex items-center gap-1 px-2 py-1 rounded-full border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-2xl"
+          >
+            {QUICK_REACTIONS.map((emoji) => {
+              const activeEmoji = activeReactMyEmoji === emoji;
+              return (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => void handleToggleReaction(activeReactMsg, emoji)}
+                  aria-label={emoji}
+                  aria-pressed={activeEmoji}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-base transition hover:scale-125 active:scale-95 cursor-pointer ${
+                    activeEmoji
+                      ? 'bg-[#FBD6B0]/70 dark:bg-[#F5A764]/25 ring-1 ring-[#C46A28] dark:ring-[#F5A764]'
+                      : 'hover:bg-[#FAF7F2] dark:hover:bg-stone-800'
+                  }`}
+                >
+                  {emoji}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
+
+      {typeof document !== 'undefined' &&
+        activeMenuMsg &&
+        menuAnchor &&
+        createPortal(
+          <div
+            role="menu"
+            data-msg-menu="true"
+            style={{
+              left: menuAnchor.left,
+              top: menuAnchor.openUpward ? menuAnchor.top - 10 : menuAnchor.bottom + 10,
+              transform: menuAnchor.openUpward ? 'translateY(-100%)' : undefined,
+            }}
+            className="fixed z-[70] w-44 rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shadow-2xl py-1.5 text-xs font-medium text-[#2A211B] dark:text-stone-100"
+          >
+            <span
+              aria-hidden="true"
+              style={{ left: menuAnchor.caretLeft }}
+              className={`absolute w-2.5 h-2.5 rotate-45 bg-white dark:bg-stone-900 border-[#EADBCE] dark:border-stone-700 ${
+                menuAnchor.openUpward
+                  ? '-bottom-1.5 border-r border-b'
+                  : '-top-1.5 border-l border-t'
+              }`}
+            />
+
+            {activeMenuIsMine && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleStartEdit(activeMenuMsg)}
+                  className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                  <span>{isVi ? 'Chỉnh sửa' : 'Edit'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleRecallMessage(activeMenuMsg)}
+                  className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                  <span>{isVi ? 'Thu hồi' : 'Unsend'}</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleCopyMessage(activeMenuMsg)}
+              className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+              <span>{isVi ? 'Sao chép' : 'Copy'}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleTogglePinMessage(activeMenuMsg)}
+              className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+            >
+              {activeMenuMsg.isPinned ? (
+                <>
+                  <PinOff className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                  <span>{isVi ? 'Bỏ ghim' : 'Unpin'}</span>
+                </>
+              ) : (
+                <>
+                  <Pin className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                  <span>{isVi ? 'Ghim' : 'Pin'}</span>
+                </>
+              )}
+            </button>
+
+            {!activeMenuIsMine && (
+              <div className="mt-1 pt-1 border-t border-[#EFE8DD] dark:border-stone-800">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenuMsgId(null);
+                    setMenuAnchor(null);
+                    setReportTarget(activeMenuMsg);
+                  }}
+                  className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>{isVi ? 'Báo cáo' : 'Report'}</span>
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </>
   );
 };
