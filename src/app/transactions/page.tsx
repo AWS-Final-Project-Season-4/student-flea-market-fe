@@ -1788,14 +1788,25 @@ export default function TransactionsPage() {
       )}
 
       {/* MODAL 1: DYNAMIC VIETQR PAYMENT & BILL UPLOAD */}
-      {modalType === 'vietqr' && activeModalTx && (
+      {modalType === 'vietqr' && activeModalTx && (() => {
+        const isModalBuyer =
+          (activeModalTx.initiator.id || activeModalTx.initiator.userId) === user?.id;
+        const isModalSeller = !isModalBuyer;
+
+        return (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-[#EADBCE] dark:border-stone-800 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#FAF7F2] dark:border-stone-800">
               <div className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-[#B8652B] dark:text-[#F5A764]" />
                 <h3 className="text-base font-bold">
-                  {isVi ? 'VietQR & Gửi ảnh bill chuyển khoản' : 'VietQR & Upload Receipt'}
+                  {isModalSeller
+                    ? isVi
+                      ? 'Mã VietQR nhận tiền'
+                      : 'Seller VietQR Code'
+                    : isVi
+                      ? 'Xác nhận chuyển khoản & Gửi ảnh bill'
+                      : 'Confirm Transfer & Upload Receipt'}
                 </h3>
               </div>
               <button
@@ -1807,87 +1818,107 @@ export default function TransactionsPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label htmlFor="vietqr-bank" className="block font-semibold mb-1">
-                  {isVi ? 'Ngân hàng' : 'Bank'}
-                </label>
-                <select
-                  id="vietqr-bank"
-                  value={qrBankId}
-                  onChange={(e) => setQrBankId(e.target.value)}
-                  className="w-full px-2 py-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800"
-                >
-                  <option value="MB">MB Bank</option>
-                  <option value="VCB">Vietcombank</option>
-                  <option value="TCB">Techcombank</option>
-                  <option value="ICB">VietinBank</option>
-                  <option value="ACB">ACB</option>
-                  <option value="BIDV">BIDV</option>
-                  <option value="VPB">VPBank</option>
-                  <option value="TPB">TPBank</option>
-                </select>
-              </div>
-              <div className="col-span-2">
-                <label htmlFor="vietqr-account" className="block font-semibold mb-1">
-                  {isVi ? 'Số tài khoản người bán' : 'Seller Account No.'}
-                </label>
-                <input
-                  id="vietqr-account"
-                  type="text"
-                  value={qrAccountNo}
-                  onChange={(e) => setQrAccountNo(e.target.value)}
-                  placeholder={isVi ? 'Nhập STK người bán...' : 'Enter seller account no...'}
-                  className="w-full px-3 py-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="text-center space-y-3">
-              {qrAccountNo.trim() ? (
-                <div className="inline-block p-3 bg-white rounded-2xl border-2 border-[#EADBCE] shadow-inner">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={getVietQrImageUrl({
-                      bankId: qrBankId,
-                      accountNo: qrAccountNo.trim(),
-                      amount: activeModalTx.amount,
-                      memo: `SFM ${activeModalTx.id.substring(0, 8).toUpperCase()}`,
-                      accountName: activeModalTx.counterparty.fullName,
-                    })}
-                    alt="VietQR Code"
-                    className="w-48 h-48 mx-auto object-contain rounded-xl"
-                  />
+            {isModalSeller ? (
+              <>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <label htmlFor="vietqr-bank" className="block font-semibold mb-1">
+                      {isVi ? 'Ngân hàng' : 'Bank'}
+                    </label>
+                    <select
+                      id="vietqr-bank"
+                      value={qrBankId}
+                      onChange={(e) => setQrBankId(e.target.value)}
+                      className="w-full px-2 py-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800"
+                    >
+                      <option value="MB">MB Bank</option>
+                      <option value="VCB">Vietcombank</option>
+                      <option value="TCB">Techcombank</option>
+                      <option value="ICB">VietinBank</option>
+                      <option value="ACB">ACB</option>
+                      <option value="BIDV">BIDV</option>
+                      <option value="VPB">VPBank</option>
+                      <option value="TPB">TPBank</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label htmlFor="vietqr-account" className="block font-semibold mb-1">
+                      {isVi ? 'Số tài khoản của bạn (Seller)' : 'Your Bank Account (Seller)'}
+                    </label>
+                    <input
+                      id="vietqr-account"
+                      type="text"
+                      value={qrAccountNo}
+                      onChange={(e) => setQrAccountNo(e.target.value)}
+                      placeholder={isVi ? 'Nhập STK nhận tiền...' : 'Enter your account no...'}
+                      className="w-full px-3 py-2 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/60 dark:bg-stone-800 font-mono"
+                    />
+                  </div>
                 </div>
-              ) : (
-                <div className="w-56 h-40 mx-auto rounded-2xl border-2 border-dashed border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/70 dark:bg-stone-800/60 flex flex-col items-center justify-center px-4 text-xs text-[#7A6D63] dark:text-stone-400">
-                  <QrCode className="w-8 h-8 text-[#C46A28] dark:text-[#F5A764] mb-2 opacity-80" />
-                  <p className="font-medium">
+
+                <div className="text-center space-y-3">
+                  {qrAccountNo.trim() ? (
+                    <div className="inline-block p-3 bg-white rounded-2xl border-2 border-[#EADBCE] shadow-inner">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getVietQrImageUrl({
+                          bankId: qrBankId,
+                          accountNo: qrAccountNo.trim(),
+                          amount: activeModalTx.amount,
+                          memo: `SFM ${activeModalTx.id.substring(0, 8).toUpperCase()}`,
+                          accountName: activeModalTx.counterparty.fullName,
+                        })}
+                        alt="VietQR Code"
+                        className="w-48 h-48 mx-auto object-contain rounded-xl"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-56 h-40 mx-auto rounded-2xl border-2 border-dashed border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2]/70 dark:bg-stone-800/60 flex flex-col items-center justify-center px-4 text-xs text-[#7A6D63] dark:text-stone-400">
+                      <QrCode className="w-8 h-8 text-[#C46A28] dark:text-[#F5A764] mb-2 opacity-80" />
+                      <p className="font-medium">
+                        {isVi
+                          ? 'Nhập ngân hàng & số tài khoản của bạn ở trên để tạo mã VietQR cho người mua quét sau khi đồng kiểm.'
+                          : 'Enter your bank and account number above to generate a VietQR code for the buyer to scan.'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800/70 p-3.5 flex items-start gap-2.5 text-xs text-[#5C5047] dark:text-stone-300">
+                <Lock className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-[#2A211B] dark:text-stone-100">
                     {isVi
-                      ? 'Nhập đúng ngân hàng & số tài khoản người bán ở trên để tạo mã VietQR.'
-                      : 'Enter the seller bank and account number above to generate a VietQR code.'}
+                      ? 'Thông tin tài khoản ngân hàng được khóa cho người bán'
+                      : 'Seller bank details are locked'}
+                  </p>
+                  <p className="leading-relaxed">
+                    {isVi
+                      ? 'Sau khi đồng kiểm xong, vui lòng quét mã VietQR từ người bán (hoặc kiểm tra STK trong Chat) rồi chụp/tải ảnh bill chuyển khoản bên dưới để làm minh chứng.'
+                      : 'After inspecting the item, scan the VietQR code shown by the seller (or check their account in Chat), then upload your transfer receipt below.'}
                   </p>
                 </div>
-              )}
-
-              <div className="space-y-1 text-xs">
-                <p className="font-extrabold text-base text-[#B8652B] dark:text-[#F5A764]">
-                  {formatPrice(activeModalTx.amount)}
-                </p>
-                <p className="text-[#7A6D63] dark:text-stone-400">
-                  {isVi ? 'Nội dung CK: ' : 'Transfer memo: '}
-                  <strong className="font-mono text-[#2A211B] dark:text-stone-100 bg-[#FAF7F2] dark:bg-stone-800 px-2 py-0.5 rounded border border-[#EADBCE] dark:border-stone-700">
-                    SFM {activeModalTx.id.substring(0, 8).toUpperCase()}
-                  </strong>
-                </p>
-                <p className="text-[#7A6D63] dark:text-stone-400">
-                  {isVi ? 'Người nhận: ' : 'Receiver: '}
-                  <strong>{activeModalTx.counterparty.fullName}</strong>
-                </p>
               </div>
+            )}
+
+            <div className="text-center space-y-1 text-xs">
+              <p className="font-extrabold text-base text-[#B8652B] dark:text-[#F5A764]">
+                {formatPrice(activeModalTx.amount)}
+              </p>
+              <p className="text-[#7A6D63] dark:text-stone-400">
+                {isVi ? 'Nội dung CK: ' : 'Transfer memo: '}
+                <strong className="font-mono text-[#2A211B] dark:text-stone-100 bg-[#FAF7F2] dark:bg-stone-800 px-2 py-0.5 rounded border border-[#EADBCE] dark:border-stone-700">
+                  SFM {activeModalTx.id.substring(0, 8).toUpperCase()}
+                </strong>
+              </p>
+              <p className="text-[#7A6D63] dark:text-stone-400">
+                {isVi ? 'Người nhận: ' : 'Receiver: '}
+                <strong>{activeModalTx.counterparty.fullName}</strong>
+              </p>
             </div>
 
-            {(activeModalTx.initiator.id || activeModalTx.initiator.userId) === user?.id && (
+            {isModalBuyer && (
               <div className="space-y-2.5 p-3 rounded-2xl bg-[#FAF7F2] dark:bg-stone-800/70 border border-[#EADBCE] dark:border-stone-700 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">
@@ -1957,7 +1988,7 @@ export default function TransactionsPage() {
                 >
                   {isVi ? 'Đóng' : 'Close'}
                 </button>
-                {(activeModalTx.initiator.id || activeModalTx.initiator.userId) === user?.id && (
+                {isModalBuyer && (
                   <button
                     type="button"
                     disabled={isSubmittingAction}
@@ -1980,7 +2011,8 @@ export default function TransactionsPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* BILL PROOF LIGHTBOX */}
       {previewBillUrl && (
