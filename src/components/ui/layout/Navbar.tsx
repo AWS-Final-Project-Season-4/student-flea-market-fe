@@ -20,6 +20,7 @@ import {
     Headphones,
     Heart,
     Bell,
+    Flag,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
@@ -30,6 +31,7 @@ import { startChatHub, stopChatHub, subscribeChatHub } from '@/lib/chat-hub';
 import { transactionsApi, TransactionDto } from '@/lib/transactions-api';
 import { exchangeApi, ExchangeRequestDto } from '@/lib/exchange-api';
 import { moderatorApi } from '@/lib/moderator-api';
+import { reportsApi } from '@/lib/reports-api';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { AuthRequiredModal, AuthRequiredReason } from '@/components/ui/auth/AuthRequiredModal';
 import { MiniChatWidget } from '@/components/ui/chat/MiniChatWidget';
@@ -244,10 +246,11 @@ export const Navbar: React.FC = () => {
             );
             const isAdminUser = Boolean(currentUser.isAdmin || currentUser.role === 1);
 
-            const [txRes, exRes, staffDashRes] = await Promise.allSettled([
+            const [txRes, exRes, staffDashRes, reportsRes] = await Promise.allSettled([
                 transactionsApi.list({ page: 1, pageSize: 20 }),
                 exchangeApi.list({ page: 1, pageSize: 20 }),
                 isStaffUser ? moderatorApi.getDashboard() : Promise.resolve(null),
+                reportsApi.listMine(1, 10),
             ]);
             const nextList: Array<{
                 id: string;
@@ -470,6 +473,28 @@ export const Navbar: React.FC = () => {
                             subtitle: `${ex.offeredItem.title} ⇄ ${ex.requestedItem.title}`,
                             time: ex.createdAt,
                             href: '/transactions',
+                            urgent: true,
+                        });
+                    }
+                }
+            }
+
+            if (reportsRes.status === 'fulfilled') {
+                const myReports = reportsRes.value?.items ?? [];
+                for (const rpt of myReports) {
+                    if (rpt.isFalseReport) {
+                        nextList.push({
+                            id: `rpt-false-${rpt.id}`,
+                            title:
+                                language === 'vi'
+                                    ? '⚠️ Cảnh báo báo cáo sai sự thật'
+                                    : '⚠️ False Report Warning',
+                            subtitle:
+                                language === 'vi'
+                                    ? `${rpt.itemTitle || rpt.reasonName} — Đủ 3 lần cảnh báo sẽ bị khóa tài khoản vĩnh viễn`
+                                    : `${rpt.itemTitle || rpt.reasonName} — 3 strikes result in a permanent ban`,
+                            time: rpt.resolvedAt || rpt.createdAt,
+                            href: '/reports',
                             urgent: true,
                         });
                     }
@@ -1153,6 +1178,17 @@ export const Navbar: React.FC = () => {
                                                         >
                                                             <Headphones className="w-4 h-4 text-[#B8652B] dark:text-[#F5A764]" />
                                                             <span>{language === 'vi' ? 'Tư vấn & Hỗ trợ' : 'Support Desk'}</span>
+                                                        </Link>
+
+                                                        {/* My Reports */}
+                                                        <Link
+                                                            href="/reports"
+                                                            role="menuitem"
+                                                            onClick={() => setIsProfileMenuOpen(false)}
+                                                            className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#2A211B] dark:text-stone-200 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition"
+                                                        >
+                                                            <Flag className="w-4 h-4 text-rose-500" />
+                                                            <span>{language === 'vi' ? 'Báo cáo của tôi' : 'My Reports'}</span>
                                                         </Link>
 
                                                         {/* Settings */}

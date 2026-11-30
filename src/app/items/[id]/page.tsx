@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Flag,
   Heart,
   Loader2,
   MapPin,
@@ -28,6 +29,7 @@ import {
 import { Navbar } from '@/components/ui/layout/Navbar';
 import { AuthRequiredModal, AuthRequiredReason } from '@/components/ui/auth/AuthRequiredModal';
 import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
+import { ReportItemModal } from '@/components/ui/items/ReportItemModal';
 import { SellerContactModal } from '@/components/ui/home/SellerContactModal';
 import { itemsApi } from '@/lib/items-api';
 import { subscribeAppSync } from '@/lib/app-sync';
@@ -90,6 +92,7 @@ export default function ProductDetailPage() {
   const [isAuthRequiredOpen, setIsAuthRequiredOpen] = useState(false);
   const [authReason, setAuthReason] = useState<AuthRequiredReason>('contact');
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
   const [isSubmittingBuy, setIsSubmittingBuy] = useState(false);
@@ -381,6 +384,19 @@ export default function ProductDetailPage() {
         onClose={() => setIsContactModalOpen(false)}
         product={productForModals}
       />
+
+      {item && (
+        <ReportItemModal
+          isOpen={isReportModalOpen}
+          itemId={item.id}
+          itemCode={item.itemCode}
+          itemTitle={item.title}
+          sellerName={item.seller.fullName}
+          imageUrl={images[0]?.imageUrl}
+          isVi={isVi}
+          onClose={() => setIsReportModalOpen(false)}
+        />
+      )}
 
       <ConfirmDeleteItemModal
         item={isDeleteConfirmOpen && item ? item : null}
@@ -977,6 +993,23 @@ export default function ProductDetailPage() {
                         {isVi
                           ? 'Liên hệ / Trao đổi trực tiếp với người bán'
                           : 'Contact / Exchange with Seller'}
+                      </span>
+                    </button>
+
+                    {/* Report Listing trigger (fake photos, improper approval, scam...) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!requireAuth('contact')) return;
+                        setIsReportModalOpen(true);
+                      }}
+                      className="w-full py-2 px-3 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/40 hover:bg-rose-50 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                      <span>
+                        {isVi
+                          ? 'Báo cáo sản phẩm (ảnh mạng, duyệt ẩu, lừa đảo...)'
+                          : 'Report Listing (stock photos, improper approval, scam...)'}
                       </span>
                     </button>
                   </>

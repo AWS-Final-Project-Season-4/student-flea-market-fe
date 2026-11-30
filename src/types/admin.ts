@@ -90,8 +90,11 @@ export interface ModerationReportDto {
   status: number; // 1 = Pending, 2 = Reviewing, 3 = Resolved, 4 = Rejected
   statusName: string;
   description: string;
+  // Người gửi report
   reporterId: string;
   reporterName: string;
+  reporterFalseReportCount?: number;
+  isFalseReport?: boolean;
   reportedUserId?: string | null;
   reportedUserName?: string | null;
   itemId?: string | null;
