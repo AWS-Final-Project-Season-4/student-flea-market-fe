@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -22,19 +22,23 @@ import { formatItemCodeDisplay } from '@/types/item';
 
 const MAX_FALSE_REPORT_STRIKES = 3;
 
-export default function MyReportsPage() {
+function MyReportsContent() {
   const router = useRouter();
   const { language } = useLanguageStore();
   const isVi = language === 'vi';
-  const { user, isAuthenticated, isInitialized, setUser } = useAuthStore();
+  const { user, isAuthenticated, isInitialized, initAuth, setUser } = useAuthStore();
 
   const [reports, setReports] = useState<MyReportDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    initAuth();
+  }, [initAuth]);
+
+  useEffect(() => {
     if (isInitialized && !isAuthenticated) {
-      router.replace('/login');
+      router.replace('/login?redirect=/reports');
     }
   }, [isInitialized, isAuthenticated, router]);
 
@@ -241,6 +245,14 @@ export default function MyReportsPage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function MyReportsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950" />}>
+      <MyReportsContent />
+    </Suspense>
   );
 }
 
