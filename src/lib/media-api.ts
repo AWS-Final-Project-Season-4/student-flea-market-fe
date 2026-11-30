@@ -5,7 +5,7 @@
 // -> confirm (API). The Lambda ImageProcessor then writes WebP versions to
 // processed/ behind CloudFront, so a confirmed URL can 403/404 for a few seconds.
 
-import { apiClient } from './api-client';
+import { apiClient, extractApiErrorMessage } from './api-client';
 import type { UserDto } from '@/types/auth';
 
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -90,36 +90,52 @@ export async function uploadItemImages(itemId: string, files: File[]): Promise<C
 
 /** Uploads a new avatar and returns the updated user (avatarUrl points to the processed CloudFront image). */
 export async function uploadAvatar(file: File): Promise<UserDto> {
-  const { data: u } = await apiClient.post<PresignedUpload>('/Profile/avatar/presign', {
-    fileName: normalisedName(file, 0, 'avatar'),
-    contentType: file.type,
-    sizeBytes: file.size,
-  });
-  await postToS3(u, file);
-  const { data } = await apiClient.post<UserDto>('/Profile/avatar/confirm', { objectKey: u.objectKey });
-  return data;
+  try {
+    const { data: u } = await apiClient.post<PresignedUpload>('/Profile/avatar/presign', {
+      fileName: normalisedName(file, 0, 'avatar'),
+      contentType: file.type,
+      sizeBytes: file.size,
+    });
+    await postToS3(u, file);
+    const { data } = await apiClient.post<UserDto>('/Profile/avatar/confirm', { objectKey: u.objectKey });
+    return data;
+  } catch (err: unknown) {
+    throw new Error(extractApiErrorMessage(err, 'Unable to upload avatar.'));
+  }
 }
 
 export async function removeAvatar(): Promise<UserDto> {
-  const { data } = await apiClient.delete<UserDto>('/Profile/avatar');
-  return data;
+  try {
+    const { data } = await apiClient.delete<UserDto>('/Profile/avatar');
+    return data;
+  } catch (err: unknown) {
+    throw new Error(extractApiErrorMessage(err, 'Unable to remove avatar.'));
+  }
 }
 
 /** Uploads a new wide cover banner and returns the updated user. */
 export async function uploadCover(file: File): Promise<UserDto> {
-  const { data: u } = await apiClient.post<PresignedUpload>('/Profile/cover/presign', {
-    fileName: normalisedName(file, 0, 'cover'),
-    contentType: file.type,
-    sizeBytes: file.size,
-  });
-  await postToS3(u, file);
-  const { data } = await apiClient.post<UserDto>('/Profile/cover/confirm', { objectKey: u.objectKey });
-  return data;
+  try {
+    const { data: u } = await apiClient.post<PresignedUpload>('/Profile/cover/presign', {
+      fileName: normalisedName(file, 0, 'cover'),
+      contentType: file.type,
+      sizeBytes: file.size,
+    });
+    await postToS3(u, file);
+    const { data } = await apiClient.post<UserDto>('/Profile/cover/confirm', { objectKey: u.objectKey });
+    return data;
+  } catch (err: unknown) {
+    throw new Error(extractApiErrorMessage(err, 'Unable to upload cover photo.'));
+  }
 }
 
 export async function removeCover(): Promise<UserDto> {
-  const { data } = await apiClient.delete<UserDto>('/Profile/cover');
-  return data;
+  try {
+    const { data } = await apiClient.delete<UserDto>('/Profile/cover');
+    return data;
+  } catch (err: unknown) {
+    throw new Error(extractApiErrorMessage(err, 'Unable to remove cover photo.'));
+  }
 }
 
 /** Resolves true once the processed image is reachable (Lambda finished), or false after ~20 s. */

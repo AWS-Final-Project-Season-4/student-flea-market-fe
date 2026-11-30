@@ -89,11 +89,6 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
       return;
     }
 
-    if (!trimmedArea) {
-      setError(isVi ? 'Vui lòng nhập Khu vực giao dịch chính.' : 'Meetup area is required.');
-      return;
-    }
-
     setIsSaving(true);
     try {
       const updated = await profileApi.updateProfile({
@@ -273,14 +268,12 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
             {/* Common Area */}
             <div>
               <label className="block text-xs font-bold text-[#2A211B] dark:text-stone-200 mb-1.5">
-                {isVi ? 'Khu vực giao dịch' : 'Meetup Area'}{' '}
-                <span className="text-rose-500">*</span>
+                {isVi ? 'Khu vực giao dịch (tùy chọn)' : 'Meetup Area (optional)'}
               </label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-[#9B8E83] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  required
                   maxLength={200}
                   value={commonArea}
                   onChange={(e) => setCommonArea(e.target.value)}
