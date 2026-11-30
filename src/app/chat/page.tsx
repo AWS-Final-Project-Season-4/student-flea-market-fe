@@ -133,6 +133,8 @@ function ChatContent() {
             const fromOther = incoming.senderId !== currentUserIdRef.current;
             return {
               ...c,
+              item: incoming.relatedItem ?? c.item,
+              itemId: incoming.relatedItem?.id ?? c.itemId,
               lastMessage: incoming.content || c.lastMessage,
               lastMessageAt: incoming.sentAt,
               unreadCount: isViewingNow ? 0 : fromOther ? c.unreadCount + 1 : c.unreadCount,

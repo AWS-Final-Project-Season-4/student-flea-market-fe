@@ -105,6 +105,23 @@ export async function removeAvatar(): Promise<UserDto> {
   return data;
 }
 
+/** Uploads a new wide cover banner and returns the updated user. */
+export async function uploadCover(file: File): Promise<UserDto> {
+  const { data: u } = await apiClient.post<PresignedUpload>('/Profile/cover/presign', {
+    fileName: normalisedName(file, 0, 'cover'),
+    contentType: file.type,
+    sizeBytes: file.size,
+  });
+  await postToS3(u, file);
+  const { data } = await apiClient.post<UserDto>('/Profile/cover/confirm', { objectKey: u.objectKey });
+  return data;
+}
+
+export async function removeCover(): Promise<UserDto> {
+  const { data } = await apiClient.delete<UserDto>('/Profile/cover');
+  return data;
+}
+
 /** Resolves true once the processed image is reachable (Lambda finished), or false after ~20 s. */
 export function waitForImage(url: string, attempts = 10, delayMs = 2000): Promise<boolean> {
   return new Promise((resolve) => {

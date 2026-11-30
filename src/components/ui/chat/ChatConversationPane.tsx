@@ -1121,6 +1121,41 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       <p className="leading-relaxed break-words flex-1 font-medium">{rawText}</p>
                     </div>
 
+                    {msg.relatedItem && (
+                      <Link
+                        href={`/items/${msg.relatedItem.id}`}
+                        className="flex items-center gap-2 rounded-xl bg-white/80 dark:bg-stone-900/70 border border-black/10 dark:border-white/10 px-2.5 py-1.5 hover:bg-white dark:hover:bg-stone-900 transition"
+                      >
+                        {msg.relatedItem.primaryImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={msg.relatedItem.primaryImageUrl}
+                            alt={msg.relatedItem.title}
+                            className="w-8 h-8 rounded-lg object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-lg bg-[#FAF7F2] dark:bg-stone-800 flex items-center justify-center shrink-0">
+                            <Package className="w-3.5 h-3.5 text-[#C46A28] dark:text-[#F5A764]" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-bold text-[#2A211B] dark:text-stone-100 truncate">
+                            {msg.relatedItem.title}
+                          </p>
+                          <p className="text-[10px] font-semibold text-[#C46A28] dark:text-[#F5A764] tabular-nums">
+                            {msg.relatedItem.price === 0
+                              ? isVi
+                                ? '0đ (Miễn phí)'
+                                : 'Free'
+                              : `${msg.relatedItem.price.toLocaleString('vi-VN')}đ`}
+                            {msg.relatedItem.itemCode
+                              ? ` • ${formatItemCodeDisplay(msg.relatedItem.itemCode)}`
+                              : ''}
+                          </p>
+                        </div>
+                      </Link>
+                    )}
+
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/5 dark:border-white/5 text-[10px]">
                       <span className="opacity-70 tabular-nums">
                         {formatMessageTime(msg.sentAt, isVi)}
@@ -1133,6 +1168,78 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       </Link>
                     </div>
                   </div>
+                </div>
+              );
+            }
+
+            if (msg.messageType === 2) {
+              const ctxItem = msg.relatedItem;
+              return (
+                <div
+                  key={msg.id}
+                  ref={(el) => {
+                    messageRefs.current[msg.id] = el;
+                  }}
+                  className="flex justify-center my-2"
+                >
+                  <Link
+                    href={ctxItem ? `/items/${ctxItem.id}` : `/items/${msg.relatedItemId || ''}`}
+                    className={`w-full max-w-[92%] sm:max-w-[78%] rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FBF8F3] dark:bg-stone-800/80 hover:border-[#C46A28] dark:hover:border-[#F5A764] p-2.5 sm:p-3 shadow-2xs transition flex items-center gap-3 group`}
+                  >
+                    {ctxItem?.primaryImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={ctxItem.primaryImageUrl}
+                        alt={ctxItem.title}
+                        className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#EADBCE] dark:border-stone-700"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-white dark:bg-stone-900 border border-[#EADBCE] dark:border-stone-700 flex items-center justify-center shrink-0">
+                        <Package className="w-5 h-5 text-[#C46A28] dark:text-[#F5A764]" />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-[#9F511A] dark:text-[#F5A764]">
+                          {isVi ? 'Đang trao đổi về sản phẩm' : 'Discussing product'}
+                        </span>
+                        <span className="text-[10px] text-[#75675C] dark:text-stone-400 tabular-nums shrink-0">
+                          {formatMessageTime(msg.sentAt, isVi)}
+                        </span>
+                      </div>
+
+                      <p className="text-xs sm:text-sm font-bold text-[#2A211B] dark:text-stone-100 group-hover:text-[#C46A28] dark:group-hover:text-[#F5A764] truncate">
+                        {ctxItem?.title || msg.content || (isVi ? 'Sản phẩm' : 'Listing')}
+                      </p>
+
+                      {ctxItem && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                          <span className="font-extrabold text-[#C46A28] dark:text-[#F5A764] tabular-nums">
+                            {ctxItem.price === 0
+                              ? isVi
+                                ? '0đ (Miễn phí)'
+                                : 'Free'
+                              : `${ctxItem.price.toLocaleString('vi-VN')}đ`}
+                          </span>
+                          {ctxItem.itemCode && (
+                            <span className="font-mono text-[#75675C] dark:text-stone-400">
+                              • {formatItemCodeDisplay(ctxItem.itemCode)}
+                            </span>
+                          )}
+                          <span
+                            className={`font-semibold ${
+                              ctxItem.status === 1
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            • {translateItemStatus(ctxItem.status, ctxItem.statusName, isVi)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </Link>
                 </div>
               );
             }

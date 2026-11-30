@@ -651,15 +651,20 @@ export default function ProductDetailPage() {
 
                     <span className="text-stone-300 dark:text-stone-700">|</span>
 
-                    <div className="flex items-center gap-1.5 text-[#6D5D52] dark:text-stone-300">
+                    <Link
+                      href={`/sellers/${item.seller.id}`}
+                      className="inline-flex items-center gap-1.5 text-[#6D5D52] dark:text-stone-300 hover:text-[#C46A28] dark:hover:text-[#F5A764] transition group"
+                    >
                       <Store className="w-4 h-4 text-[#C46A28] dark:text-[#F5A764]" />
-                      <span className="font-semibold">{item.seller.fullName}</span>
+                      <span className="font-semibold underline decoration-[#EADBCE] group-hover:decoration-[#C46A28]">
+                        {item.seller.fullName}
+                      </span>
                       {item.seller.schoolName && (
                         <span className="text-xs text-[#6D5D52] dark:text-stone-400">
                           • {item.seller.schoolName}
                         </span>
                       )}
-                    </div>
+                    </Link>
                   </div>
                 </div>
 
