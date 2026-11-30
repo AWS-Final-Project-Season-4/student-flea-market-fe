@@ -56,6 +56,8 @@ export interface UserDto {
   followersCount?: number;
   followingCount?: number;
   trust?: TrustMetricsDto | null;
+  falseReportCount?: number;
+  lastFalseReportWarnedAt?: string | null;
 }
 
 export interface AuthResultDto {

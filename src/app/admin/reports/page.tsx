@@ -77,9 +77,17 @@ const RESOLVE_ACTIONS: Array<{
   {
     id: 'reject',
     labelEn: 'Reject Report (Dismiss)',
-    labelVi: 'Bác bỏ báo cáo',
+    labelVi: 'Bác bỏ báo cáo (không phạt)',
     descEn: 'No violation found — cannot combine with others.',
-    descVi: 'Không phát hiện vi phạm — không thể chọn kèm hành động khác.',
+    descVi: 'Không phát hiện vi phạm — không cảnh báo người gửi.',
+    exclusive: true,
+  },
+  {
+    id: 'reject_false',
+    labelEn: 'Reject False Report & Warn Reporter (+1 Strike, 3 Strikes = Permanent Ban)',
+    labelVi: 'Bác báo cáo sai sự thật & Gửi cảnh báo (+1 gậy, đủ 3 lần khóa vĩnh viễn)',
+    descEn: 'Mark report as false/abusive: sends warning at strike 1-2, permanently bans reporter at strike 3.',
+    descVi: 'Phạt 1 cảnh báo báo cáo sai sự thật cho người gửi; đủ 3 lần tự động khóa tài khoản vĩnh viễn.',
     exclusive: true,
   },
 ];
@@ -160,13 +168,13 @@ export default function AdminReportsPage() {
   };
 
   const toggleAction = (actionId: string) => {
-    if (actionId === 'reject') {
-      setSelectedActions(['reject']);
+    if (actionId === 'reject' || actionId === 'reject_false') {
+      setSelectedActions([actionId]);
       return;
     }
 
     setSelectedActions((prev) => {
-      const withoutReject = prev.filter((a) => a !== 'reject');
+      const withoutReject = prev.filter((a) => a !== 'reject' && a !== 'reject_false');
       if (withoutReject.includes(actionId)) {
         return withoutReject.filter((a) => a !== actionId);
       }
@@ -399,11 +407,23 @@ export default function AdminReportsPage() {
                     </p>
                   )}
 
-                  <div className="flex flex-wrap gap-4 text-[11px] text-[#6D5D52] dark:text-stone-400">
+                  <div className="flex flex-wrap gap-4 text-[11px] text-[#6D5D52] dark:text-stone-400 items-center">
                     <span>
                       {isVi ? 'Người báo cáo:' : 'Reporter:'}{' '}
                       <strong className="text-[#3B2E24] dark:text-stone-200">{rpt.reporterName}</strong>
+                      {(rpt.reporterFalseReportCount ?? 0) > 0 && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 tabular-nums">
+                          {isVi
+                            ? `Gậy báo cáo sai: ${rpt.reporterFalseReportCount}/3`
+                            : `False strikes: ${rpt.reporterFalseReportCount}/3`}
+                        </span>
+                      )}
                     </span>
+                    {rpt.isFalseReport && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300">
+                        {isVi ? 'Đã phạt cảnh báo báo cáo sai' : 'False report penalized'}
+                      </span>
+                    )}
                     {rpt.reportedUserName && (
                       <span>
                         {isVi ? 'Người bị báo cáo:' : 'Reported User:'}{' '}

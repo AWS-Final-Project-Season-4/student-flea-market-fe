@@ -13,8 +13,10 @@ import {
   ChevronUp,
   Copy,
   CornerUpLeft,
+  ExternalLink,
   Flag,
   Loader2,
+  MapPin,
   MessageSquare,
   MoreHorizontal,
   Package,
@@ -28,7 +30,13 @@ import {
   X,
 } from 'lucide-react';
 import { EmojiPickerPopover } from '@/components/ui/chat/EmojiPickerPopover';
+import { MeetupLocationPopover } from '@/components/ui/chat/MeetupLocationPopover';
 import { ReportMessageModal } from '@/components/ui/chat/ReportMessageModal';
+import {
+  formatMeetupMessage,
+  type MeetupPlaceSuggestion,
+  parseMeetupMessage,
+} from '@/lib/location-search';
 import { chatApi } from '@/lib/chat-api';
 import {
   editMessageViaHub,
@@ -135,6 +143,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
   const [reactAnchor, setReactAnchor] = useState<FloatingPopoverAnchor | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState<boolean>(false);
+  const [showMeetupPicker, setShowMeetupPicker] = useState<boolean>(false);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
 
@@ -291,6 +300,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     setOpenMenuMsgId(null);
     setOpenReactMsgId(null);
     setShowEmojiPicker(false);
+    setShowMeetupPicker(false);
     setChatError(null);
     setActionNotice(null);
     setIsOtherTyping(false);
@@ -476,16 +486,19 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     setTimeout(() => textareaRef.current?.focus(), 0);
   };
 
-  const handleCopyMessage = async (msg: MessageDto) => {
-    setOpenMenuMsgId(null);
-    const text = msg.content ?? '';
+  const handleCopyText = async (text: string, customNotice?: string) => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      showNotice(isVi ? 'Đã sao chép tin nhắn.' : 'Message copied.');
+      showNotice(customNotice ?? (isVi ? 'Đã sao chép tin nhắn.' : 'Message copied.'));
     } catch {
       setChatError(isVi ? 'Không thể sao chép tin nhắn.' : 'Unable to copy message.');
     }
+  };
+
+  const handleCopyMessage = async (msg: MessageDto) => {
+    setOpenMenuMsgId(null);
+    await handleCopyText(msg.content ?? '');
   };
 
   const handleInsertEmoji = (emoji: string) => {
@@ -636,6 +649,60 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     );
   };
 
+  const dispatchNewMessage = useCallback(
+    async (text: string, replyId: string | null): Promise<boolean> => {
+      try {
+        if (isChatHubConnected()) {
+          await sendMessageViaHub(convId, text, replyId);
+        } else {
+          const createdMsg = await chatApi.sendMessageRest(convId, text, replyId);
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === createdMsg.id)) return prev;
+            return [...prev, createdMsg];
+          });
+          onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
+          scrollToBottom();
+        }
+        return true;
+      } catch (err: unknown) {
+        try {
+          const createdMsg = await chatApi.sendMessageRest(convId, text, replyId);
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === createdMsg.id)) return prev;
+            return [...prev, createdMsg];
+          });
+          onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
+          scrollToBottom();
+          return true;
+        } catch (restErr: unknown) {
+          const msg =
+            restErr instanceof Error
+              ? restErr.message
+              : err instanceof Error
+                ? err.message
+                : 'Unable to send message.';
+          setChatError(msg);
+          return false;
+        }
+      }
+    },
+    [convId, scrollToBottom]
+  );
+
+  const handleSendMeetupLocation = async (place: MeetupPlaceSuggestion, note?: string) => {
+    if (isSending) return;
+    setChatError(null);
+    setShowEmojiPicker(false);
+    setIsSending(true);
+    try {
+      const content = formatMeetupMessage(place, note);
+      await dispatchNewMessage(content, replyTarget?.id ?? null);
+      setReplyTarget(null);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const text = draftText.trim();
@@ -643,6 +710,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
 
     setChatError(null);
     setShowEmojiPicker(false);
+    setShowMeetupPicker(false);
     setIsSending(true);
 
     if (editingTarget) {
@@ -685,36 +753,10 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     setReplyTarget(null);
 
     try {
-      if (isChatHubConnected()) {
-        await sendMessageViaHub(convId, text, activeReplyId);
-      } else {
-        const createdMsg = await chatApi.sendMessageRest(convId, text, activeReplyId);
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === createdMsg.id)) return prev;
-          return [...prev, createdMsg];
-        });
-        onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
-        scrollToBottom();
-      }
-    } catch (err: unknown) {
-      try {
-        const createdMsg = await chatApi.sendMessageRest(convId, text, activeReplyId);
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === createdMsg.id)) return prev;
-          return [...prev, createdMsg];
-        });
-        onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
-        scrollToBottom();
-      } catch (restErr: unknown) {
+      const sent = await dispatchNewMessage(text, activeReplyId);
+      if (!sent) {
         setDraftText(text);
         setReplyTarget(previousReply);
-        const msg =
-          restErr instanceof Error
-            ? restErr.message
-            : err instanceof Error
-              ? err.message
-              : 'Unable to send message.';
-        setChatError(msg);
       }
     } finally {
       setIsSending(false);
@@ -1311,7 +1353,101 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                         {isVi ? 'Tin nhắn đã được thu hồi' : 'Message unsent'}
                       </span>
                     ) : (
-                      renderMessageContent(msg.content ?? '', isVi, isMine)
+                      (() => {
+                        const meetup = parseMeetupMessage(msg.content);
+                        if (!meetup) {
+                          return renderMessageContent(msg.content ?? '', isVi, isMine);
+                        }
+                        return (
+                          <div className="space-y-2 min-w-[200px] sm:min-w-[240px]">
+                            <div className="flex items-start gap-2">
+                              <span
+                                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                                  isMine
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#FAF7F2] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                                }`}
+                              >
+                                <MapPin className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  className={`text-[10px] font-bold uppercase tracking-wide ${
+                                    isMine
+                                      ? 'text-white/85'
+                                      : 'text-[#9F511A] dark:text-[#F5A764]'
+                                  }`}
+                                >
+                                  {isVi ? 'Điểm hẹn giao dịch' : 'Meetup Location'}
+                                </p>
+                                <p className="font-bold text-xs sm:text-sm leading-snug">
+                                  {meetup.title}
+                                </p>
+                              </div>
+                            </div>
+
+                            <p
+                              className={`text-[11px] leading-snug ${
+                                isMine ? 'text-white/95' : 'text-[#6D5D52] dark:text-stone-300'
+                              }`}
+                            >
+                              {meetup.address}
+                            </p>
+
+                            {meetup.note && (
+                              <p
+                                className={`text-[11px] rounded-xl px-2.5 py-1.5 ${
+                                  isMine
+                                    ? 'bg-black/15 text-white'
+                                    : 'bg-[#FAF7F2] dark:bg-stone-900/70 text-[#2A211B] dark:text-stone-200 border border-[#EFE8DD] dark:border-stone-700'
+                                }`}
+                              >
+                                📝 {meetup.note}
+                              </p>
+                            )}
+
+                            <div
+                              className={`flex items-center gap-2 pt-1.5 border-t ${
+                                isMine
+                                  ? 'border-white/20'
+                                  : 'border-[#EFE8DD] dark:border-stone-700'
+                              }`}
+                            >
+                              <a
+                                href={meetup.mapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                                  isMine
+                                    ? 'bg-white text-[#B8652B] hover:bg-white/90'
+                                    : 'bg-[#C46A28] text-white hover:bg-[#B05B1E] dark:bg-[#F5A764] dark:text-stone-950'
+                                }`}
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>{isVi ? 'Mở Google Maps' : 'Open Maps'}</span>
+                              </a>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopyText(
+                                    `${meetup.title} - ${meetup.address}`,
+                                    isVi ? 'Đã sao chép địa điểm hẹn.' : 'Meetup address copied.'
+                                  )
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                                  isMine
+                                    ? 'bg-white/15 hover:bg-white/25 text-white'
+                                    : 'bg-[#FAF7F2] dark:bg-stone-700 hover:bg-[#EFE8DD] dark:hover:bg-stone-600 text-[#6D5D52] dark:text-stone-200'
+                                }`}
+                              >
+                                <Copy className="w-3 h-3" />
+                                <span>{isVi ? 'Chép' : 'Copy'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()
                     )}
                   </div>
 
@@ -1543,14 +1679,38 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
             aria-label={isVi ? 'Nhập tin nhắn' : 'Type a message'}
             className={`block w-full rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800 text-[#2A211B] dark:text-stone-100 placeholder:text-[#9B8E83] focus:outline-none focus:ring-2 focus:ring-[#F5A764] resize-none max-h-24 ${
               compact
-                ? 'min-h-[38px] px-3 py-2 pr-10 text-xs leading-5'
-                : 'min-h-[44px] px-3.5 py-[11px] pr-12 text-sm leading-5'
+                ? 'min-h-[38px] px-3 py-2 pr-16 text-xs leading-5'
+                : 'min-h-[44px] px-3.5 py-[11px] pr-20 text-sm leading-5'
             }`}
           />
 
+          {!editingTarget && (
+            <button
+              type="button"
+              data-meetup-trigger="true"
+              onClick={() => {
+                setShowEmojiPicker(false);
+                setShowMeetupPicker((prev) => !prev);
+              }}
+              title={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+              aria-label={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+              aria-expanded={showMeetupPicker}
+              className={`absolute ${compact ? 'right-8' : 'right-10'} bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
+                showMeetupPicker
+                  ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                  : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
+              }`}
+            >
+              <MapPin className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setShowEmojiPicker((prev) => !prev)}
+            onClick={() => {
+              setShowMeetupPicker(false);
+              setShowEmojiPicker((prev) => !prev);
+            }}
             aria-label={isVi ? 'Chèn biểu tượng cảm xúc' : 'Insert emoji'}
             aria-expanded={showEmojiPicker}
             className={`absolute right-1.5 bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
@@ -1562,6 +1722,16 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
             <Smile className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
           </button>
 
+          {showMeetupPicker && (
+            <MeetupLocationPopover
+              isVi={isVi}
+              compact={compact}
+              isSending={isSending}
+              onSelectAndSend={handleSendMeetupLocation}
+              onClose={() => setShowMeetupPicker(false)}
+            />
+          )}
+
           {showEmojiPicker && (
             <EmojiPickerPopover
               isVi={isVi}
@@ -1571,7 +1741,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
           )}
 
           {draftText.length > 700 && (
-            <span className="text-[10px] text-[#9B8E83] absolute right-10 bottom-2 pointer-events-none">
+            <span className="text-[10px] text-[#9B8E83] absolute right-20 bottom-2 pointer-events-none">
               {draftText.length}/1000
             </span>
           )}
