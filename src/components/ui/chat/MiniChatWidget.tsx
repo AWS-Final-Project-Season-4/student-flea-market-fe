@@ -107,7 +107,13 @@ export const MiniChatWidget: React.FC = () => {
               ...c,
               item: incoming.relatedItem ?? c.item,
               itemId: incoming.relatedItem?.id ?? c.itemId,
-              lastMessage: incoming.content || c.lastMessage,
+              lastMessage:
+                incoming.content ||
+                (incoming.attachmentUrl
+                  ? isVi
+                    ? '📷 Đã gửi một hình ảnh'
+                    : '📷 Sent an image'
+                  : c.lastMessage),
               lastMessageAt: incoming.sentAt,
               unreadCount: isViewing ? 0 : fromOther ? c.unreadCount + 1 : c.unreadCount,
             };
@@ -142,6 +148,7 @@ export const MiniChatWidget: React.FC = () => {
   }, [
     isMiniChatOpen,
     isAuthenticated,
+    isVi,
     miniChatConvId,
     user?.id,
     closeMiniChat,

@@ -9,6 +9,7 @@ export interface ReplyPreviewDto {
   senderId: string;
   senderName: string;
   content?: string | null;
+  attachmentUrl?: string | null;
   isDeleted: boolean;
 }
 
@@ -26,6 +27,7 @@ export interface MessageDto {
   senderName: string;
   senderAvatarUrl?: string | null;
   content?: string | null;
+  attachmentUrl?: string | null;
   isDeleted: boolean;
   isRead: boolean;
   messageType?: number; // 0 = Text, 1 = SystemOrder, 2 = ItemContext

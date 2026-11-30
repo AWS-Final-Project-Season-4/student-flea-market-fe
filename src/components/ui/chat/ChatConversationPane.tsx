@@ -15,6 +15,7 @@ import {
   CornerUpLeft,
   ExternalLink,
   Flag,
+  ImagePlus,
   Loader2,
   MapPin,
   MessageSquare,
@@ -30,8 +31,17 @@ import {
   X,
 } from 'lucide-react';
 import { EmojiPickerPopover } from '@/components/ui/chat/EmojiPickerPopover';
+import {
+  ChatImageAttachment,
+  ChatImageLightbox,
+} from '@/components/ui/chat/ChatImageAttachment';
 import { MeetupLocationPopover } from '@/components/ui/chat/MeetupLocationPopover';
 import { ReportMessageModal } from '@/components/ui/chat/ReportMessageModal';
+import {
+  MAX_ITEM_IMAGE_BYTES,
+  uploadChatImage,
+  validateImageFile,
+} from '@/lib/media-api';
 import {
   formatMeetupMessage,
   type MeetupPlaceSuggestion,
@@ -146,6 +156,10 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const [showMeetupPicker, setShowMeetupPicker] = useState<boolean>(false);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
+  const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null);
+  const [localPreviewMap, setLocalPreviewMap] = useState<Record<string, string>>({});
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState<boolean>(false);
 
   const activeConvIdRef = useRef<string>(convId);
   const currentUserIdRef = useRef<string | null | undefined>(currentUserId);
@@ -158,6 +172,8 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const createdPreviewUrlsRef = useRef<Set<string>>(new Set());
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
@@ -174,10 +190,13 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   }, [onConversationUnreadCleared, onConversationPreviewUpdate]);
 
   useEffect(() => {
+    const previewUrls = createdPreviewUrlsRef.current;
     return () => {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.clear();
     };
   }, []);
 
@@ -301,6 +320,9 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     setOpenReactMsgId(null);
     setShowEmojiPicker(false);
     setShowMeetupPicker(false);
+    setPendingImage(null);
+    setLightboxImageUrl(null);
+    setIsDraggingImage(false);
     setChatError(null);
     setActionNotice(null);
     setIsOtherTyping(false);
@@ -481,9 +503,73 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     setOpenMenuMsgId(null);
     setOpenReactMsgId(null);
     setReplyTarget(null);
+    if (pendingImage) {
+      URL.revokeObjectURL(pendingImage.previewUrl);
+      setPendingImage(null);
+    }
     setEditingTarget(msg);
     setDraftText(msg.content ?? '');
     setTimeout(() => textareaRef.current?.focus(), 0);
+  };
+
+  const attachImageFile = useCallback(
+    (file: File | null | undefined) => {
+      if (!file) return;
+      const err = validateImageFile(file, MAX_ITEM_IMAGE_BYTES);
+      if (err) {
+        setChatError(
+          isVi
+            ? 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP với dung lượng tối đa 10 MB.'
+            : err
+        );
+        return;
+      }
+      setChatError(null);
+      setEditingTarget(null);
+      setShowEmojiPicker(false);
+      setShowMeetupPicker(false);
+      const nextPreviewUrl = URL.createObjectURL(file);
+      createdPreviewUrlsRef.current.add(nextPreviewUrl);
+      setPendingImage((prev) => {
+        if (prev) {
+          URL.revokeObjectURL(prev.previewUrl);
+          createdPreviewUrlsRef.current.delete(prev.previewUrl);
+        }
+        return { file, previewUrl: nextPreviewUrl };
+      });
+      setTimeout(() => textareaRef.current?.focus(), 0);
+    },
+    [isVi]
+  );
+
+  const handleClearPendingImage = () => {
+    setPendingImage((prev) => {
+      if (prev) {
+        URL.revokeObjectURL(prev.previewUrl);
+        createdPreviewUrlsRef.current.delete(prev.previewUrl);
+      }
+      return null;
+    });
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
+  };
+
+  const handleComposerPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (editingTarget) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          attachImageFile(file);
+          return;
+        }
+      }
+    }
   };
 
   const handleCopyText = async (text: string, customNotice?: string) => {
@@ -650,28 +736,51 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   };
 
   const dispatchNewMessage = useCallback(
-    async (text: string, replyId: string | null): Promise<boolean> => {
+    async (
+      text: string,
+      replyId: string | null,
+      attachmentObjectKey?: string | null
+    ): Promise<boolean> => {
+      const previewFallback = isVi ? '📷 Đã gửi một hình ảnh' : '📷 Sent an image';
       try {
         if (isChatHubConnected()) {
-          await sendMessageViaHub(convId, text, replyId);
+          await sendMessageViaHub(convId, text, replyId, attachmentObjectKey);
         } else {
-          const createdMsg = await chatApi.sendMessageRest(convId, text, replyId);
+          const createdMsg = await chatApi.sendMessageRest(
+            convId,
+            text,
+            replyId,
+            attachmentObjectKey
+          );
           setMessages((prev) => {
             if (prev.some((m) => m.id === createdMsg.id)) return prev;
             return [...prev, createdMsg];
           });
-          onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
+          onPreviewUpdateRef.current?.(
+            convId,
+            createdMsg.content || (createdMsg.attachmentUrl ? previewFallback : null),
+            createdMsg.sentAt
+          );
           scrollToBottom();
         }
         return true;
       } catch (err: unknown) {
         try {
-          const createdMsg = await chatApi.sendMessageRest(convId, text, replyId);
+          const createdMsg = await chatApi.sendMessageRest(
+            convId,
+            text,
+            replyId,
+            attachmentObjectKey
+          );
           setMessages((prev) => {
             if (prev.some((m) => m.id === createdMsg.id)) return prev;
             return [...prev, createdMsg];
           });
-          onPreviewUpdateRef.current?.(convId, createdMsg.content, createdMsg.sentAt);
+          onPreviewUpdateRef.current?.(
+            convId,
+            createdMsg.content || (createdMsg.attachmentUrl ? previewFallback : null),
+            createdMsg.sentAt
+          );
           scrollToBottom();
           return true;
         } catch (restErr: unknown) {
@@ -686,7 +795,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
         }
       }
     },
-    [convId, scrollToBottom]
+    [convId, isVi, scrollToBottom]
   );
 
   const handleSendMeetupLocation = async (place: MeetupPlaceSuggestion, note?: string) => {
@@ -706,7 +815,8 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const text = draftText.trim();
-    if (!text || isSending) return;
+    const activeImage = !editingTarget ? pendingImage : null;
+    if ((!text && !activeImage) || isSending) return;
 
     setChatError(null);
     setShowEmojiPicker(false);
@@ -751,13 +861,39 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
     const previousReply = replyTarget;
     setDraftText('');
     setReplyTarget(null);
+    setPendingImage(null);
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
 
     try {
-      const sent = await dispatchNewMessage(text, activeReplyId);
+      let attachmentObjectKey: string | null = null;
+      if (activeImage) {
+        const uploaded = await uploadChatImage(convId, activeImage.file);
+        attachmentObjectKey = uploaded.objectKey;
+        setLocalPreviewMap((prev) => ({
+          ...prev,
+          [uploaded.imageUrl]: activeImage.previewUrl,
+        }));
+      }
+
+      const sent = await dispatchNewMessage(text, activeReplyId, attachmentObjectKey);
       if (!sent) {
         setDraftText(text);
         setReplyTarget(previousReply);
+        if (activeImage) setPendingImage(activeImage);
       }
+    } catch (err: unknown) {
+      setDraftText(text);
+      setReplyTarget(previousReply);
+      if (activeImage) setPendingImage(activeImage);
+      setChatError(
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Không thể tải ảnh lên. Vui lòng thử lại.'
+            : 'Unable to upload image.'
+      );
     } finally {
       setIsSending(false);
     }
@@ -944,7 +1080,12 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                   {isVi ? 'Đã ghim:' : 'Pinned:'}
                 </span>
                 <span className="text-xs text-[#2A211B] dark:text-stone-200 truncate group-hover:underline">
-                  {pinnedMessages[0].content}
+                  {pinnedMessages[0].content ||
+                    (pinnedMessages[0].attachmentUrl
+                      ? isVi
+                        ? '📷 Hình ảnh đính kèm'
+                        : '📷 Attached image'
+                      : '')}
                 </span>
               </div>
             </button>
@@ -994,7 +1135,12 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                       {pm.senderName} • {formatMessageTime(pm.sentAt, isVi)}
                     </p>
                     <p className="text-xs text-[#2A211B] dark:text-stone-100 truncate">
-                      {pm.content}
+                      {pm.content ||
+                        (pm.attachmentUrl
+                          ? isVi
+                            ? '📷 Hình ảnh đính kèm'
+                            : '📷 Attached image'
+                          : '')}
                     </p>
                   </button>
                   <button
@@ -1053,10 +1199,34 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
             setReactAnchor(null);
           }
         }}
-        className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-3 bg-[#FAF7F2]/35 dark:bg-stone-950/60 ${
+        onDragOver={(e) => {
+          if (e.dataTransfer?.types.includes('Files')) {
+            e.preventDefault();
+            if (!isDraggingImage) setIsDraggingImage(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) {
+            setIsDraggingImage(false);
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDraggingImage(false);
+          const file = e.dataTransfer?.files?.[0];
+          if (file && file.type.startsWith('image/')) {
+            attachImageFile(file);
+          }
+        }}
+        className={`relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-3 bg-[#FAF7F2]/35 dark:bg-stone-950/60 ${
           compact ? 'p-3' : 'p-4 sm:p-5'
         }`}
       >
+        {isDraggingImage && (
+          <div className="sticky top-2 z-30 mx-auto max-w-xs rounded-2xl border-2 border-dashed border-[#C46A28] bg-[#FAF7F2]/95 dark:bg-stone-900/95 px-4 py-3 text-center text-xs font-semibold text-[#9F511A] dark:text-[#F5A764] shadow-md pointer-events-none">
+            {isVi ? 'Thả ảnh vào đây để đính kèm (VD: bill chuyển khoản)' : 'Drop image here to attach'}
+          </div>
+        )}
         {hasOlderMessages && (
           <div className="text-center pb-1">
             <button
@@ -1320,7 +1490,12 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                           ? isVi
                             ? 'Tin nhắn đã được thu hồi'
                             : 'Message unsent'
-                          : msg.replyTo.content}
+                          : msg.replyTo.content ||
+                            (msg.replyTo.attachmentUrl
+                              ? isVi
+                                ? '📷 Hình ảnh'
+                                : '📷 Image'
+                              : '')}
                       </span>
                     </button>
                   </div>
@@ -1333,9 +1508,13 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                 >
                   <div
                     className={`${
-                      compact
-                        ? 'max-w-[76%] px-3 py-2 text-xs'
-                        : 'max-w-[78%] sm:max-w-[68%] px-3.5 py-2.5 text-xs sm:text-sm'
+                      msg.attachmentUrl && !msg.content && !msg.isDeleted
+                        ? compact
+                          ? 'max-w-[76%] p-1.5 text-xs'
+                          : 'max-w-[78%] sm:max-w-[68%] p-1.5 text-xs sm:text-sm'
+                        : compact
+                          ? 'max-w-[76%] px-3 py-2 text-xs'
+                          : 'max-w-[78%] sm:max-w-[68%] px-3.5 py-2.5 text-xs sm:text-sm'
                     } min-w-0 rounded-2xl leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-2xs transition-all ${
                       isHighlighted
                         ? 'ring-2 ring-[#C46A28] dark:ring-[#F5A764] ring-offset-2 ring-offset-[#FAF7F2] dark:ring-offset-stone-950'
@@ -1353,13 +1532,29 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                         {isVi ? 'Tin nhắn đã được thu hồi' : 'Message unsent'}
                       </span>
                     ) : (
-                      (() => {
-                        const meetup = parseMeetupMessage(msg.content);
-                        if (!meetup) {
-                          return renderMessageContent(msg.content ?? '', isVi, isMine);
-                        }
-                        return (
-                          <div className="space-y-2 min-w-[200px] sm:min-w-[240px]">
+                      <div className="space-y-2">
+                        {msg.attachmentUrl && (
+                          <ChatImageAttachment
+                            src={msg.attachmentUrl}
+                            isVi={isVi}
+                            isMine={isMine}
+                            compact={compact}
+                            localPreviewUrl={localPreviewMap[msg.attachmentUrl]}
+                            onOpenLightbox={setLightboxImageUrl}
+                          />
+                        )}
+                        {msg.content &&
+                          (() => {
+                            const meetup = parseMeetupMessage(msg.content);
+                            if (!meetup) {
+                              return (
+                                <div className={msg.attachmentUrl ? 'px-1.5 pb-0.5' : ''}>
+                                  {renderMessageContent(msg.content, isVi, isMine)}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="space-y-2 min-w-[200px] sm:min-w-[240px]">
                             <div className="flex items-start gap-2">
                               <span
                                 className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
@@ -1446,8 +1641,9 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                               </button>
                             </div>
                           </div>
-                        );
-                      })()
+                            );
+                          })()}
+                      </div>
                     )}
                   </div>
 
@@ -1630,7 +1826,14 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                     : `Replying to ${replyTarget!.senderName}`}
               </p>
               <p className="text-xs text-[#6D5D52] dark:text-stone-300 truncate max-w-xs sm:max-w-md">
-                {editingTarget ? editingTarget.content : replyTarget?.content}
+                {editingTarget
+                  ? editingTarget.content
+                  : replyTarget?.content ||
+                    (replyTarget?.attachmentUrl
+                      ? isVi
+                        ? '📷 Hình ảnh đính kèm'
+                        : '📷 Attached image'
+                      : '')}
               </p>
             </div>
           </div>
@@ -1645,6 +1848,39 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
         </div>
       )}
 
+      {/* Pending Image Preview Strip (Messenger-style) */}
+      {pendingImage && !editingTarget && (
+        <div className="px-3.5 py-2 border-t border-[#F0E4D7] dark:border-stone-800 bg-[#FAF7F2] dark:bg-stone-800/80 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={pendingImage.previewUrl}
+                alt={pendingImage.file.name}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-[#A65A24] dark:text-[#F5A764] truncate">
+                {isVi ? 'Ảnh đính kèm (VD: bill chuyển khoản)' : 'Attached image (e.g. transfer receipt)'}
+              </p>
+              <p className="text-[11px] text-[#6D5D52] dark:text-stone-300 truncate max-w-[200px] sm:max-w-xs">
+                {pendingImage.file.name} • {(pendingImage.file.size / 1024 / 1024).toFixed(2)} MB
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={isSending}
+            onClick={handleClearPendingImage}
+            aria-label={isVi ? 'Gỡ ảnh đính kèm' : 'Remove attached image'}
+            className="p-1.5 rounded-lg text-[#75675C] dark:text-stone-400 hover:bg-white dark:hover:bg-stone-700 hover:text-rose-600 cursor-pointer transition shrink-0 disabled:opacity-50"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Composer */}
       <form
         onSubmit={handleSendMessage}
@@ -1652,6 +1888,18 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
           compact ? 'p-2.5 gap-2' : 'p-3 sm:p-4 gap-2.5'
         } border-t border-[#F0E4D7] dark:border-stone-800 bg-white dark:bg-stone-900 flex items-end shrink-0`}
       >
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            attachImageFile(file);
+            e.target.value = '';
+          }}
+        />
+
         <div className="flex-1 relative flex items-center">
           <textarea
             ref={textareaRef}
@@ -1659,6 +1907,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
             maxLength={1000}
             value={draftText}
             onChange={(e) => handleDraftChange(e.target.value)}
+            onPaste={handleComposerPaste}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -1672,37 +1921,58 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                 ? isVi
                   ? 'Nhập nội dung mới...'
                   : 'Edit your message...'
-                : isVi
-                  ? 'Nhập tin nhắn'
-                  : 'Type a message'
+                : pendingImage
+                  ? isVi
+                    ? 'Thêm ghi chú cho ảnh (không bắt buộc)...'
+                    : 'Add an optional caption...'
+                  : isVi
+                    ? 'Nhập tin nhắn hoặc dán ảnh...'
+                    : 'Type a message or paste an image...'
             }
             aria-label={isVi ? 'Nhập tin nhắn' : 'Type a message'}
             className={`block w-full rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800 text-[#2A211B] dark:text-stone-100 placeholder:text-[#9B8E83] focus:outline-none focus:ring-2 focus:ring-[#F5A764] resize-none max-h-24 ${
               compact
-                ? 'min-h-[38px] px-3 py-2 pr-16 text-xs leading-5'
-                : 'min-h-[44px] px-3.5 py-[11px] pr-20 text-sm leading-5'
+                ? 'min-h-[38px] px-3 py-2 pr-[5.75rem] text-xs leading-5'
+                : 'min-h-[44px] px-3.5 py-[11px] pr-[6.75rem] text-sm leading-5'
             }`}
           />
 
           {!editingTarget && (
-            <button
-              type="button"
-              data-meetup-trigger="true"
-              onClick={() => {
-                setShowEmojiPicker(false);
-                setShowMeetupPicker((prev) => !prev);
-              }}
-              title={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
-              aria-label={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
-              aria-expanded={showMeetupPicker}
-              className={`absolute ${compact ? 'right-8' : 'right-10'} bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
-                showMeetupPicker
-                  ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
-                  : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
-              }`}
-            >
-              <MapPin className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isSending}
+                onClick={() => imageInputRef.current?.click()}
+                title={isVi ? 'Gửi ảnh / bill chuyển khoản' : 'Send image / payment receipt'}
+                aria-label={isVi ? 'Gửi ảnh đính kèm' : 'Send image attachment'}
+                className={`absolute ${compact ? 'right-[3.625rem]' : 'right-[4.625rem]'} bottom-1 p-1.5 rounded-xl transition cursor-pointer disabled:opacity-50 ${
+                  pendingImage
+                    ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                    : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
+                }`}
+              >
+                <ImagePlus className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+              </button>
+
+              <button
+                type="button"
+                data-meetup-trigger="true"
+                onClick={() => {
+                  setShowEmojiPicker(false);
+                  setShowMeetupPicker((prev) => !prev);
+                }}
+                title={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+                aria-label={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+                aria-expanded={showMeetupPicker}
+                className={`absolute ${compact ? 'right-8' : 'right-10'} bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
+                  showMeetupPicker
+                    ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                    : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
+                }`}
+              >
+                <MapPin className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+              </button>
+            </>
           )}
 
           <button
@@ -1741,7 +2011,11 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
           )}
 
           {draftText.length > 700 && (
-            <span className="text-[10px] text-[#9B8E83] absolute right-20 bottom-2 pointer-events-none">
+            <span
+              className={`text-[10px] text-[#9B8E83] absolute ${
+                compact ? 'right-24' : 'right-28'
+              } bottom-2 pointer-events-none`}
+            >
               {draftText.length}/1000
             </span>
           )}
@@ -1749,7 +2023,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
 
         <button
           type="submit"
-          disabled={isSending || !draftText.trim()}
+          disabled={isSending || (!draftText.trim() && (!pendingImage || Boolean(editingTarget)))}
           className={`${
             compact ? 'h-[38px] px-3 text-xs' : 'h-[44px] px-4 text-xs sm:text-sm'
           } rounded-2xl bg-gradient-to-r from-[#E89650] to-[#F5A764] hover:from-[#DC833B] hover:to-[#EC954B] text-white font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0`}
@@ -1773,6 +2047,12 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
         isVi={isVi}
         onClose={() => setReportTarget(null)}
         onSubmit={handleSubmitReportMessage}
+      />
+
+      <ChatImageLightbox
+        imageUrl={lightboxImageUrl}
+        isVi={isVi}
+        onClose={() => setLightboxImageUrl(null)}
       />
 
       {typeof document !== 'undefined' &&
@@ -1839,15 +2119,17 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
 
             {activeMenuIsMine && (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleStartEdit(activeMenuMsg)}
-                  className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-                  <span>{isVi ? 'Chỉnh sửa' : 'Edit'}</span>
-                </button>
+                {Boolean(activeMenuMsg.content?.trim()) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleStartEdit(activeMenuMsg)}
+                    className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                    <span>{isVi ? 'Chỉnh sửa' : 'Edit'}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1861,15 +2143,17 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
               </>
             )}
 
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void handleCopyMessage(activeMenuMsg)}
-              className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
-              <span>{isVi ? 'Sao chép' : 'Copy'}</span>
-            </button>
+            {Boolean(activeMenuMsg.content?.trim()) && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleCopyMessage(activeMenuMsg)}
+                className="relative w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#A65A24] dark:text-[#F5A764]" />
+                <span>{isVi ? 'Sao chép' : 'Copy'}</span>
+              </button>
+            )}
 
             <button
               type="button"
