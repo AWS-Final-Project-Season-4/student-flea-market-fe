@@ -103,12 +103,17 @@ export const chatApi = {
   async sendMessageRest(
     conversationId: string,
     content: string,
-    replyToMessageId?: string | null
+    replyToMessageId?: string | null,
+    attachmentObjectKey?: string | null
   ): Promise<MessageDto> {
     try {
       const response = await apiClient.post<MessageDto>(
         `/Chat/conversations/${conversationId}/messages`,
-        { content, ...(replyToMessageId ? { replyToMessageId } : {}) }
+        {
+          content,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+          ...(attachmentObjectKey ? { attachmentObjectKey } : {}),
+        }
       );
       return response.data;
     } catch (err: unknown) {

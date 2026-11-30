@@ -38,6 +38,13 @@ export interface ConfirmedItemImage {
   order: number;
 }
 
+export interface ConfirmedChatImage {
+  uploadId: string;
+  objectKey: string;
+  imageUrl: string;
+  thumbnailUrl: string;
+}
+
 /** Returns an error message (en) when the file cannot be uploaded, otherwise null. */
 export function validateImageFile(file: File, maxBytes: number): string | null {
   if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
@@ -135,6 +142,28 @@ export async function removeCover(): Promise<UserDto> {
     return data;
   } catch (err: unknown) {
     throw new Error(extractApiErrorMessage(err, 'Unable to remove cover photo.'));
+  }
+}
+
+/** Uploads a chat image (e.g. bank transfer receipt / proof) directly to S3 and confirms it. */
+export async function uploadChatImage(conversationId: string, file: File): Promise<ConfirmedChatImage> {
+  try {
+    const { data: u } = await apiClient.post<PresignedUpload>(
+      `/Chat/conversations/${conversationId}/images/presign`,
+      {
+        fileName: normalisedName(file, 0, 'chat-image'),
+        contentType: file.type,
+        sizeBytes: file.size,
+      }
+    );
+    await postToS3(u, file);
+    const { data } = await apiClient.post<ConfirmedChatImage>(
+      `/Chat/conversations/${conversationId}/images/confirm`,
+      { objectKey: u.objectKey }
+    );
+    return data;
+  } catch (err: unknown) {
+    throw new Error(extractApiErrorMessage(err, 'Unable to upload chat image.'));
   }
 }
 

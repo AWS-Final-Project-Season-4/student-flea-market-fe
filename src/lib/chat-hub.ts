@@ -228,10 +228,17 @@ export async function leaveConversationHub(conversationId: string): Promise<void
 export async function sendMessageViaHub(
   conversationId: string,
   content: string,
-  replyToMessageId?: string | null
+  replyToMessageId?: string | null,
+  attachmentObjectKey?: string | null
 ): Promise<void> {
   if (connection && connection.state === signalR.HubConnectionState.Connected) {
-    await connection.invoke('SendMessage', conversationId, content, replyToMessageId ?? null);
+    await connection.invoke(
+      'SendMessage',
+      conversationId,
+      content,
+      replyToMessageId ?? null,
+      attachmentObjectKey ?? null
+    );
     return;
   }
   throw new Error('HUB_NOT_CONNECTED');
