@@ -2,11 +2,11 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { X, LogIn, UserPlus, ShieldAlert, MapPin, PlusCircle, TrendingUp, ShoppingCart, MessageCircle } from 'lucide-react';
+import { X, LogIn, UserPlus, ShieldAlert, MapPin, PlusCircle, ShoppingCart, MessageCircle } from 'lucide-react';
 import { ProductItem } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 
-export type AuthRequiredReason = 'contact' | 'post_item' | 'post_ad' | 'cart' | 'chat';
+export type AuthRequiredReason = 'contact' | 'post_item' | 'cart' | 'chat';
 
 interface AuthRequiredModalProps {
     isOpen: boolean;
@@ -47,10 +47,6 @@ export const AuthRequiredModal: React.FC<AuthRequiredModalProps> = ({
         title = t.authRequired.postItemTitle;
         desc = t.authRequired.postItemDesc;
         icon = <PlusCircle className="w-6 h-6 text-[#C46A28]" />;
-    } else if (reason === 'post_ad') {
-        title = t.authRequired.postAdTitle;
-        desc = t.authRequired.postAdDesc;
-        icon = <TrendingUp className="w-6 h-6 text-amber-600" />;
     } else if (reason === 'cart') {
         title = t.authRequired.cartTitle;
         desc = t.authRequired.cartDesc;

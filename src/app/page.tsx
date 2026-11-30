@@ -19,7 +19,6 @@ import { AuthPromptModal } from '@/components/ui/auth/AuthPromptModal';
 import { AuthRequiredModal } from '@/components/ui/auth/AuthRequiredModal';
 import { SellerContactModal } from '@/components/ui/home/SellerContactModal';
 import { PostItemModal } from '@/components/ui/home/PostItemModal';
-import { AdPromotionModal } from '@/components/ui/home/AdPromotionModal';
 import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useAuthStore } from '@/lib/auth-store';
@@ -90,7 +89,6 @@ function HomeContent() {
   const [isAuthRequiredOpen, setIsAuthRequiredOpen] = useState(false);
   const [isSellerContactOpen, setIsSellerContactOpen] = useState(false);
   const [isPostItemOpen, setIsPostItemOpen] = useState(false);
-  const [isPostAdOpen, setIsPostAdOpen] = useState(false);
 
   // Live Backend items state (No mock data fallback)
   const [products, setProducts] = useState<ProductItem[]>([]);
@@ -269,7 +267,7 @@ function HomeContent() {
     <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 font-sans flex flex-col selection:bg-[#EFE3D3] selection:text-[#5E412B] transition-colors duration-200">
 
       {/* 1. Global Navigation Bar */}
-      <Navbar onPostAdClick={() => setIsPostAdOpen(true)} />
+      <Navbar />
 
       {deleteNotice && (
         <div
@@ -316,17 +314,6 @@ function HomeContent() {
         isOpen={isPostItemOpen}
         onClose={() => setIsPostItemOpen(false)}
         onItemCreated={handleItemCreated}
-      />
-
-      {/* Post Ad Modal (Dịch vụ Đẩy tin bán gấp - TÍNH PHÍ 5k, 15k, 25k) */}
-      <AdPromotionModal
-        isOpen={isPostAdOpen}
-        onClose={() => setIsPostAdOpen(false)}
-        userItems={products}
-        onOpenPostItem={() => {
-          setIsPostAdOpen(false);
-          setIsPostItemOpen(true);
-        }}
       />
 
       {/* Main Content Area */}
