@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -131,7 +131,7 @@ export function CuteEmptyCartIllustration({ className = 'w-24 h-24' }: { classNa
     );
 }
 
-export const Navbar: React.FC = () => {
+const NavbarInner: React.FC = () => {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -1621,3 +1621,9 @@ export const Navbar: React.FC = () => {
         </>
     );
 };
+
+export const Navbar: React.FC = () => (
+    <Suspense fallback={<div className="h-[68px] border-b border-[#EFE8DD] dark:border-stone-800 bg-[#FAF7F2]/80 dark:bg-stone-950/80" />}>
+        <NavbarInner />
+    </Suspense>
+);
