@@ -128,11 +128,7 @@ export function CuteEmptyCartIllustration({ className = 'w-24 h-24' }: { classNa
     );
 }
 
-interface NavbarProps {
-    onPostAdClick?: () => void;
-}
-
-export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
+export const Navbar: React.FC = () => {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -661,29 +657,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                     <span>{language === 'vi' ? 'Cổng Kiểm Duyệt (Moderator)' : 'Moderator Portal'}</span>
                 </Link>
             )}
-            {/* Mobile: Post Ad (Đẩy tin bán gấp - Tính phí) */}
-            {onPostAdClick ? (
-                <button
-                    type="button"
-                    onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        onPostAdClick();
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#E4D1B8] hover:bg-[#D7C0A2] dark:bg-[#C4A17D] dark:hover:bg-[#B48F69] text-[#2A211B] dark:text-stone-950 border border-[#CEB495] dark:border-[#B48F69] text-center font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                    <TrendingUp className="w-4 h-4 text-[#6B482C] dark:text-stone-950" />
-                    <span>{t.navbar.postAd}</span>
-                </button>
-            ) : (
-                <Link
-                    href="/post-item"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#E4D1B8] hover:bg-[#D7C0A2] dark:bg-[#C4A17D] dark:hover:bg-[#B48F69] text-[#2A211B] dark:text-stone-950 border border-[#CEB495] dark:border-[#B48F69] text-center font-semibold text-sm flex items-center justify-center gap-2"
-                >
-                    <TrendingUp className="w-4 h-4 text-[#6B482C] dark:text-stone-950" />
-                    <span>{t.navbar.postListingMobile}</span>
-                </Link>
-            )}
             {isAuthenticated && user ? (
                 <div className="flex flex-col gap-2 pt-2 border-t border-slate-100 dark:border-stone-800">
                     <div className="text-xs font-semibold text-slate-700 dark:text-stone-300 px-1">
@@ -1040,38 +1013,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onPostAdClick }) => {
                                                     {language === 'vi' ? 'Kiểm duyệt' : 'Moderator'}
                                                 </span>
                                             )}
-                                        </Link>
-                                    )}
-
-                                    {/* Post Ad Button (TÍNH PHÍ - ĐẨY TIN BÁN GẤP) */}
-                                    {onPostAdClick ? (
-                                        <button
-                                            type="button"
-                                            onClick={onPostAdClick}
-                                            aria-label={t.navbar.postAd}
-                                            title={t.navbar.postAd}
-                                            className={`flex items-center bg-[#E4D1B8] hover:bg-[#D7C0A2] dark:bg-[#C4A17D] dark:hover:bg-[#B48F69] active:scale-95 text-[#2A211B] dark:text-stone-950 border border-[#CEB495] dark:border-[#B48F69] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-300 cursor-pointer ${
-                                                isScrolled
-                                                    ? 'w-10 h-10 justify-center rounded-full p-0'
-                                                    : 'gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl'
-                                            }`}
-                                        >
-                                            <TrendingUp className="w-4 h-4 text-[#6B482C] dark:text-stone-950 shrink-0" />
-                                            {!isScrolled && <span className="whitespace-nowrap">{t.navbar.postAd}</span>}
-                                        </button>
-                                    ) : (
-                                        <Link
-                                            href="/post-item"
-                                            aria-label={t.navbar.postAd}
-                                            title={t.navbar.postAd}
-                                            className={`flex items-center bg-[#E4D1B8] hover:bg-[#D7C0A2] dark:bg-[#C4A17D] dark:hover:bg-[#B48F69] active:scale-95 text-[#2A211B] dark:text-stone-950 border border-[#CEB495] dark:border-[#B48F69] text-sm font-semibold shadow-2xs transition-all duration-300 ${
-                                                isScrolled
-                                                    ? 'w-10 h-10 justify-center rounded-full p-0'
-                                                    : 'gap-1.5 px-4 py-2.5 rounded-xl'
-                                            }`}
-                                        >
-                                            <TrendingUp className="w-4 h-4 text-[#6B482C] dark:text-stone-950 shrink-0" />
-                                            {!isScrolled && <span className="whitespace-nowrap">{t.navbar.postAd}</span>}
                                         </Link>
                                     )}
 
