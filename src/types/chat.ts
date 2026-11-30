@@ -28,8 +28,10 @@ export interface MessageDto {
   content?: string | null;
   isDeleted: boolean;
   isRead: boolean;
-  messageType?: number; // 0 = Text, 1 = SystemOrder
+  messageType?: number; // 0 = Text, 1 = SystemOrder, 2 = ItemContext
   relatedTransactionId?: string | null;
+  relatedItemId?: string | null;
+  relatedItem?: ChatItemDto | null;
   sentAt: string;
   readAt?: string | null;
   editedAt?: string | null;

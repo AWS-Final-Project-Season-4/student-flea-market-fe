@@ -4,6 +4,28 @@
 //                                                       //
 ///////////////////////////////////////////////////////////
 
+export interface TrustMetricsDto {
+  level: number;
+  levelName: string;
+  badge: string;
+  color: string;
+  completedSalesCount: number;
+  completedPurchaseCount: number;
+  completedTransactionsCount: number;
+  ratingAverage?: number | null;
+  ratingCount: number;
+  totalReviewCount: number;
+  confirmedReportCount: number;
+  hasLowRating?: boolean;
+  hasWarning?: boolean;
+  trustPoints?: number;
+  rankName?: string;
+  nextRankName?: string | null;
+  nextRankThreshold?: number | null;
+  pointsToNextRank?: number;
+  hasVerifiedBadge?: boolean;
+}
+
 export interface UserDto {
   id: string;
   fullName: string;
@@ -11,6 +33,8 @@ export interface UserDto {
   username?: string | null;
   phoneNumber?: string | null;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
+  bio?: string | null;
   schoolName?: string | null;
   studentCode?: string | null;
   commonArea?: string | null;
@@ -29,6 +53,9 @@ export interface UserDto {
   canSell?: boolean;
   banReason?: string | null;
   isBanned?: boolean;
+  followersCount?: number;
+  followingCount?: number;
+  trust?: TrustMetricsDto | null;
 }
 
 export interface AuthResultDto {
@@ -111,6 +138,8 @@ export interface UpdateProfileRequestDto {
   fullName?: string;
   phoneNumber?: string;
   avatarUrl?: string;
+  coverUrl?: string;
+  bio?: string;
   schoolName?: string;
   studentCode?: string;
   commonArea?: string;

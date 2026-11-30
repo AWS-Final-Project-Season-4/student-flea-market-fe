@@ -105,6 +105,8 @@ export const MiniChatWidget: React.FC = () => {
             const fromOther = incoming.senderId !== user?.id;
             return {
               ...c,
+              item: incoming.relatedItem ?? c.item,
+              itemId: incoming.relatedItem?.id ?? c.itemId,
               lastMessage: incoming.content || c.lastMessage,
               lastMessageAt: incoming.sentAt,
               unreadCount: isViewing ? 0 : fromOther ? c.unreadCount + 1 : c.unreadCount,
