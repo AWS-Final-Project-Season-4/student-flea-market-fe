@@ -35,6 +35,7 @@ import { subscribeAppSync } from '@/lib/app-sync';
 import { moderatorApi } from '@/lib/moderator-api';
 import { startChatHub, subscribeChatHub, StaffQueueAlertEvent } from '@/lib/chat-hub';
 import { StaffNotificationBell } from '@/components/ui/moderation/StaffNotificationBell';
+import { StaffChatWidget } from '@/components/ui/moderation/StaffChatWidget';
 import { UKFlag, VietnamFlag } from '@/components/ui/layout/Navbar';
 
 interface NavItem {
@@ -624,7 +625,7 @@ async function fetchAdminQueueSnapshot() {
       {liveToast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl border border-[#DFCEBA] dark:border-stone-700 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4"
+          className="fixed bottom-24 right-5 z-50 w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl border border-[#DFCEBA] dark:border-stone-700 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4"
         >
           <div className="w-9 h-9 rounded-xl bg-[#EFE4D5] dark:bg-amber-950/70 text-[#845938] dark:text-[#F5A764] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" />
@@ -653,6 +654,8 @@ async function fetchAdminQueueSnapshot() {
           </div>
         </div>
       )}
+
+      <StaffChatWidget role="admin" supportCount={openSupportCount} />
     </div>
   );
 }

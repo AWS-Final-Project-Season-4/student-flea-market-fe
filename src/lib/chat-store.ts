@@ -8,15 +8,18 @@ import { create } from 'zustand';
 import { chatApi } from './chat-api';
 
 export type HubConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+export type MiniChatTab = 'messages' | 'support';
 
 interface ChatState {
   totalUnread: number;
   hubStatus: HubConnectionStatus;
   isMiniChatOpen: boolean;
   miniChatConvId: string | null;
+  miniChatTab: MiniChatTab;
   setTotalUnread: (count: number) => void;
   setHubStatus: (status: HubConnectionStatus) => void;
-  openMiniChat: (convId?: string | null) => void;
+  setMiniChatTab: (tab: MiniChatTab) => void;
+  openMiniChat: (convId?: string | null, tab?: MiniChatTab) => void;
   closeMiniChat: () => void;
   toggleMiniChat: () => void;
   refreshUnreadCount: () => Promise<void>;
@@ -28,15 +31,19 @@ export const useChatStore = create<ChatState>((set) => ({
   hubStatus: 'disconnected',
   isMiniChatOpen: false,
   miniChatConvId: null,
+  miniChatTab: 'messages',
 
   setTotalUnread: (count: number) => set({ totalUnread: Math.max(0, count) }),
 
   setHubStatus: (status: HubConnectionStatus) => set({ hubStatus: status }),
 
-  openMiniChat: (convId?: string | null) =>
+  setMiniChatTab: (tab: MiniChatTab) => set({ miniChatTab: tab }),
+
+  openMiniChat: (convId?: string | null, tab?: MiniChatTab) =>
     set((state) => ({
       isMiniChatOpen: true,
       miniChatConvId: convId !== undefined ? convId : state.miniChatConvId,
+      miniChatTab: tab ?? state.miniChatTab,
     })),
 
   closeMiniChat: () => set({ isMiniChatOpen: false }),
@@ -54,5 +61,6 @@ export const useChatStore = create<ChatState>((set) => ({
       hubStatus: 'disconnected',
       isMiniChatOpen: false,
       miniChatConvId: null,
+      miniChatTab: 'messages',
     }),
 }));

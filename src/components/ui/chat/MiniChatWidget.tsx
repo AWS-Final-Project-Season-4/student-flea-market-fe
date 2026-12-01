@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronDown,
+  Headphones,
   Loader2,
   MessageCircle,
   MessageSquare,
   Search,
 } from 'lucide-react';
 import { ChatConversationPane } from '@/components/ui/chat/ChatConversationPane';
+import { CompactLiveSupportPane } from '@/components/ui/moderation/CompactLiveSupportPane';
 import { useAuthStore } from '@/lib/auth-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { chatApi } from '@/lib/chat-api';
@@ -20,7 +22,17 @@ import { ConversationDto, MessageDto } from '@/types/chat';
 
 type FilterMode = 'all' | 'unread';
 
-export const MiniChatWidget: React.FC = () => {
+interface MiniChatWidgetProps {
+  enableStaffSupport?: boolean;
+  supportCount?: number;
+  supportHref?: string;
+}
+
+export const MiniChatWidget: React.FC<MiniChatWidgetProps> = ({
+  enableStaffSupport = false,
+  supportCount = 0,
+  supportHref = '/moderator/support',
+}) => {
   const router = useRouter();
   const { user, isAuthenticated } = useAuthStore();
   const { language } = useLanguageStore();
@@ -28,6 +40,8 @@ export const MiniChatWidget: React.FC = () => {
     totalUnread,
     isMiniChatOpen,
     miniChatConvId,
+    miniChatTab,
+    setMiniChatTab,
     closeMiniChat,
     openMiniChat,
     setTotalUnread,
@@ -170,8 +184,14 @@ export const MiniChatWidget: React.FC = () => {
     );
   });
 
+  const activeTab = enableStaffSupport ? miniChatTab : 'messages';
+
   const handleOpenInSfmChat = () => {
     closeMiniChat();
+    if (activeTab === 'support') {
+      router.push(supportHref);
+      return;
+    }
     router.push(miniChatConvId ? `/chat?c=${encodeURIComponent(miniChatConvId)}` : '/chat');
   };
 
@@ -179,33 +199,99 @@ export const MiniChatWidget: React.FC = () => {
     <div
       role="dialog"
       aria-label={isVi ? 'Khung chat nhanh SFM' : 'SFM Quick Chat'}
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[min(94vw,670px)] h-[min(80dvh,510px)] rounded-2xl border border-[#EADBCE] dark:border-stone-800 bg-white dark:bg-stone-900 shadow-[0_18px_50px_rgba(42,33,27,0.22)] dark:shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[min(94vw,690px)] h-[min(82dvh,520px)] rounded-2xl border border-[#EADBCE] dark:border-stone-800 bg-white dark:bg-stone-900 shadow-[0_18px_50px_rgba(42,33,27,0.22)] dark:shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
     >
-      {/* Top Header Bar (Shopee Chat style) */}
-      <div className="px-4 py-2.5 border-b border-[#EFE8DD] dark:border-stone-800 bg-white dark:bg-stone-900 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-base font-extrabold text-[#C46A28] dark:text-[#F5A764]">
-            Chat
-          </span>
-          {totalUnread > 0 && (
-            <span className="text-xs font-bold text-[#A65A24] dark:text-[#F5A764] tabular-nums">
-              ({totalUnread})
+      {/* Top Header Bar (Shopee Chat style + Staff Live Support tab when enabled) */}
+      <div className="px-3.5 sm:px-4 py-2.5 border-b border-[#EFE8DD] dark:border-stone-800 bg-white dark:bg-stone-900 flex items-center justify-between gap-2 shrink-0">
+        {enableStaffSupport ? (
+          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#FAF7F2] dark:bg-stone-800 border border-[#EADBCE] dark:border-stone-700">
+            <button
+              type="button"
+              onClick={() => setMiniChatTab('messages')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                activeTab === 'messages'
+                  ? 'bg-white dark:bg-stone-900 text-[#C46A28] dark:text-[#F5A764] shadow-2xs'
+                  : 'text-[#6D5D52] dark:text-stone-400 hover:text-[#2A211B] dark:hover:text-stone-200'
+              }`}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>{isVi ? 'Tin nhắn' : 'Messages'}</span>
+              {totalUnread > 0 && (
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {totalUnread > 99 ? '99+' : totalUnread}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMiniChatTab('support')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                activeTab === 'support'
+                  ? 'bg-white dark:bg-stone-900 text-[#C46A28] dark:text-[#F5A764] shadow-2xs'
+                  : 'text-[#6D5D52] dark:text-stone-400 hover:text-[#2A211B] dark:hover:text-stone-200'
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Live Support</span>
+              {supportCount > 0 && (
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {supportCount > 99 ? '99+' : supportCount}
+                </span>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <span className="text-base font-extrabold text-[#C46A28] dark:text-[#F5A764]">
+              Chat
             </span>
-          )}
-        </div>
+            {totalUnread > 0 && (
+              <span className="text-xs font-bold text-[#A65A24] dark:text-[#F5A764] tabular-nums">
+                ({totalUnread})
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5">
-          {/* Open in full SFM Chat */}
+          {/* Open in full SFM Chat or Staff Support Console */}
           <button
             type="button"
             onClick={handleOpenInSfmChat}
-            title={isVi ? 'Mở trong SFM Chat' : 'Open in SFM Chat'}
-            aria-label={isVi ? 'Mở trong SFM Chat' : 'Open in SFM Chat'}
+            title={
+              activeTab === 'support'
+                ? isVi
+                  ? 'Mở trang Customer Support'
+                  : 'Open Support Console'
+                : isVi
+                  ? 'Mở trong SFM Chat'
+                  : 'Open in SFM Chat'
+            }
+            aria-label={
+              activeTab === 'support'
+                ? isVi
+                  ? 'Mở trang Customer Support'
+                  : 'Open Support Console'
+                : isVi
+                  ? 'Mở trong SFM Chat'
+                  : 'Open in SFM Chat'
+            }
             className="px-2.5 py-1.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800 hover:bg-[#F3EADF] dark:hover:bg-stone-700 text-[#A65A24] dark:text-[#F5A764] text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
           >
-            <MessageSquare className="w-3.5 h-3.5" />
+            {activeTab === 'support' ? (
+              <Headphones className="w-3.5 h-3.5" />
+            ) : (
+              <MessageSquare className="w-3.5 h-3.5" />
+            )}
             <span className="hidden sm:inline">
-              {isVi ? 'Mở trong SFM Chat' : 'SFM Chat'}
+              {activeTab === 'support'
+                ? isVi
+                  ? 'Mở trang Hỗ trợ'
+                  : 'Support Page'
+                : isVi
+                  ? 'Mở trong SFM Chat'
+                  : 'SFM Chat'}
             </span>
           </button>
 
@@ -222,7 +308,10 @@ export const MiniChatWidget: React.FC = () => {
         </div>
       </div>
 
-      {/* Body: 2-column split */}
+      {/* Body: 2-column split (Messages or Staff Live Support) */}
+      {activeTab === 'support' ? (
+        <CompactLiveSupportPane isVi={isVi} onOpenFullSupport={handleOpenInSfmChat} />
+      ) : (
       <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-12 sm:grid-rows-[minmax(0,1fr)] overflow-hidden">
         {/* Left Pane: Conversation List */}
         <aside
@@ -388,6 +477,7 @@ export const MiniChatWidget: React.FC = () => {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 };
