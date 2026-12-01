@@ -289,7 +289,16 @@ export const PostItemModal: React.FC<PostItemModalProps> = ({
       return;
     }
 
-    const numericPrice = isFree ? 0 : parseFloat(price.replace(/[^0-9]/g, '')) || 0;
+    const numericPrice = isFree ? 0 : parseInt(price.replace(/[^0-9]/g, ''), 10) || 0;
+    if (!isFree && numericPrice >= 10_000_000) {
+      setErrorMessage(
+        language === 'vi'
+          ? 'Đồ cũ trên sàn chỉ được đăng bán với giá dưới 10.000.000 VND.'
+          : 'Second-hand item price must be under 10,000,000 VND.'
+      );
+      return;
+    }
+
     const numericQuantity = Math.max(1, Math.min(999, parseInt(quantity, 10) || 1));
 
     const payload: CreateItemRequestDto = {
@@ -615,40 +624,65 @@ export const PostItemModal: React.FC<PostItemModalProps> = ({
               </div>
 
               {/* 3. Price & Free Giveaway Toggle */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-stone-200 mb-1">
-                    {t.postItemModal.price} *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      min="0"
-                      step="5000"
-                      disabled={isFree}
-                      value={isFree ? 0 : price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      className="w-full pl-3.5 pr-14 py-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/50 dark:bg-stone-800/80 text-slate-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:bg-white dark:focus:bg-stone-800 transition disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-stone-900"
-                    />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                      VND
-                    </span>
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-stone-200 mb-1">
+                      {t.postItemModal.price} *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min={0}
+                        max={9999999}
+                        step={1}
+                        inputMode="numeric"
+                        disabled={isFree}
+                        value={isFree ? 0 : price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        className="w-full pl-3.5 pr-14 py-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/50 dark:bg-stone-800/80 text-slate-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:bg-white dark:focus:bg-stone-800 transition disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-stone-900 tabular-nums"
+                      />
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                        VND
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-end">
+                    <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/50 dark:bg-stone-800/60 hover:bg-slate-50 dark:hover:bg-stone-800 cursor-pointer transition select-none">
+                      <input
+                        type="checkbox"
+                        checked={isFree}
+                        onChange={(e) => setIsFree(e.target.checked)}
+                        className="w-4 h-4 text-emerald-600 rounded-sm focus:ring-emerald-500"
+                      />
+                      <span className="text-xs font-semibold text-slate-700 dark:text-stone-200">
+                        {language === 'vi' ? '🎁 Tặng miễn phí (0 VND)' : '🎁 Free giveaway (0 VND)'}
+                      </span>
+                    </label>
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-end">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-stone-700 bg-slate-50/50 dark:bg-stone-800/60 hover:bg-slate-50 dark:hover:bg-stone-800 cursor-pointer transition select-none">
-                    <input
-                      type="checkbox"
-                      checked={isFree}
-                      onChange={(e) => setIsFree(e.target.checked)}
-                      className="w-4 h-4 text-emerald-600 rounded-sm focus:ring-emerald-500"
-                    />
-                    <span className="text-xs font-semibold text-slate-700 dark:text-stone-200">
-                      {language === 'vi' ? '🎁 Tặng miễn phí (0 VND)' : '🎁 Free giveaway (0 VND)'}
+                {!isFree && (
+                  <p className="text-[11px] text-slate-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {language === 'vi'
+                        ? 'Hỗ trợ nhập giá lẻ tùy ý, tối đa dưới 10.000.000 VND.'
+                        : 'Any exact amount under 10,000,000 VND is accepted.'}
                     </span>
-                  </label>
-                </div>
+                    {price.trim() !== '' && (
+                      <span
+                        className={`font-semibold tabular-nums ${
+                          (parseInt(price.replace(/[^0-9]/g, ''), 10) || 0) >= 10_000_000
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-[#C46A28] dark:text-[#F5A764]'
+                        }`}
+                      >
+                        {(parseInt(price.replace(/[^0-9]/g, ''), 10) || 0).toLocaleString('vi-VN')} ₫
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
 
               {/* 4. Condition & Exchange Enable */}
