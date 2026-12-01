@@ -1,16 +1,17 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Trash2, ArrowLeft, Loader2, X } from 'lucide-react';
+import { Navbar } from '@/components/ui/layout/Navbar';
 import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
 import { itemsApi } from '@/lib/items-api';
 import { transactionsApi } from '@/lib/transactions-api';
 
-export default function CartPage() {
+function CartContent() {
     const router = useRouter();
     const { user, isAuthenticated, isInitialized, initAuth } =
         useAuthStore();
@@ -165,27 +166,36 @@ export default function CartPage() {
     };
 
     if (!isInitialized) {
-        return <div className="p-10 text-center">Đang tải...</div>;
+        return (
+            <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 flex flex-col">
+                <Navbar />
+                <div className="p-10 text-center">Đang tải...</div>
+            </div>
+        );
     }
 
     if (!isAuthenticated || !user) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center gap-4">
-                <h1 className="text-xl font-bold">
-                    Vui lòng đăng nhập để xem giỏ hàng
-                </h1>
+            <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 flex flex-col">
+                <Navbar />
+                <div className="flex-1 flex flex-col items-center justify-center gap-4">
+                    <h1 className="text-xl font-bold">
+                        Vui lòng đăng nhập để xem giỏ hàng
+                    </h1>
 
-                <Link href="/login" className="underline">
-                    Đăng nhập
-                </Link>
+                    <Link href="/login" className="underline">
+                        Đăng nhập
+                    </Link>
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 text-[#3D2B1F] dark:text-stone-100">
+        <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 text-[#3D2B1F] dark:text-stone-100 flex flex-col">
+            <Navbar />
 
-            <main className="max-w-5xl mx-auto px-4 py-8 pb-40">
+            <main id="main-content" className="flex-1 w-full max-w-5xl mx-auto px-4 py-8 pb-40">
 
                 <Link
                     href="/"
@@ -510,5 +520,13 @@ export default function CartPage() {
             )}
 
         </div>
+    );
+}
+
+export default function CartPage() {
+    return (
+        <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950" />}>
+            <CartContent />
+        </Suspense>
     );
 }

@@ -46,6 +46,7 @@ import {
 } from '@/lib/exchange-api';
 import { searchPhotonAddresses } from '@/lib/location-search';
 import { PendingReviewDto, reviewsApi } from '@/lib/reviews-api';
+import { Navbar } from '@/components/ui/layout/Navbar';
 import { TransactionReviewModal } from '@/components/ui/transactions/TransactionReviewModal';
 
 async function compressBillImage(file: File): Promise<string> {
@@ -752,8 +753,9 @@ export default function TransactionsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950 text-[#2A211B] dark:text-stone-100 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950 text-[#2A211B] dark:text-stone-100 flex flex-col">
+      <Navbar />
+      <main id="main-content" className="flex-1 w-full max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#6D5D52] dark:text-stone-300 hover:text-[#C46A28] dark:hover:text-[#F5A764] transition"
@@ -1566,7 +1568,7 @@ export default function TransactionsPage() {
             )}
           </div>
         )}
-      </div>
+      </main>
 
       {/* MODAL: SELLER ACCEPT / START DELIVERY (with Seller Location Picker) */}
       {(modalType === 'accept' || modalType === 'deliver') && activeModalTx && (

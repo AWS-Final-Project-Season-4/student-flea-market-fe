@@ -60,11 +60,17 @@ function mapDetailToProduct(item: ItemDetailDto): ProductItem {
 function HomeContent() {
   const searchParams = useSearchParams();
   const searchQuery = searchParams.get('q') || '';
+  const urlCategory = searchParams.get('category') || 'all';
 
   const { language } = useLanguageStore();
   const t = DICTIONARY[language];
 
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(urlCategory);
+  const [prevUrlCategory, setPrevUrlCategory] = useState<string>(urlCategory);
+  if (prevUrlCategory !== urlCategory) {
+    setPrevUrlCategory(urlCategory);
+    setSelectedCategory(urlCategory);
+  }
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
   const [isAuthRequiredOpen, setIsAuthRequiredOpen] = useState(false);
   const [isSellerContactOpen, setIsSellerContactOpen] = useState(false);
