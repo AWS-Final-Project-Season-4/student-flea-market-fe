@@ -201,6 +201,16 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
   }, []);
 
   useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const maxHeight = compact ? 160 : 200;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [draftText, compact]);
+
+  useEffect(() => {
     if (!openMenuMsgId && !openReactMsgId) return;
     const closePopovers = () => {
       setOpenMenuMsgId(null);
@@ -1885,7 +1895,7 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
       <form
         onSubmit={handleSendMessage}
         className={`${
-          compact ? 'p-2.5 gap-2' : 'p-3 sm:p-4 gap-2.5'
+          compact ? 'p-2.5 gap-1.5' : 'p-3 sm:p-4 gap-2'
         } border-t border-[#F0E4D7] dark:border-stone-800 bg-white dark:bg-stone-900 flex items-end shrink-0`}
       >
         <input
@@ -1900,7 +1910,45 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
           }}
         />
 
-        <div className="flex-1 relative flex items-center">
+        {!editingTarget && (
+          <div className={`flex items-center gap-0.5 shrink-0 ${compact ? 'pb-0.5' : 'pb-1'}`}>
+            <button
+              type="button"
+              disabled={isSending}
+              onClick={() => imageInputRef.current?.click()}
+              title={isVi ? 'Gửi ảnh / bill chuyển khoản' : 'Send image / payment receipt'}
+              aria-label={isVi ? 'Gửi ảnh đính kèm' : 'Send image attachment'}
+              className={`p-1.5 rounded-full transition cursor-pointer disabled:opacity-50 ${
+                pendingImage
+                  ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                  : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#FAF7F2] dark:hover:bg-stone-800'
+              }`}
+            >
+              <ImagePlus className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+            </button>
+
+            <button
+              type="button"
+              data-meetup-trigger="true"
+              onClick={() => {
+                setShowEmojiPicker(false);
+                setShowMeetupPicker((prev) => !prev);
+              }}
+              title={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+              aria-label={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
+              aria-expanded={showMeetupPicker}
+              className={`p-1.5 rounded-full transition cursor-pointer ${
+                showMeetupPicker
+                  ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                  : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#FAF7F2] dark:hover:bg-stone-800'
+              }`}
+            >
+              <MapPin className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+            </button>
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0 relative flex items-end rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800 focus-within:ring-2 focus-within:ring-[#F5A764]">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -1930,67 +1978,37 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
                     : 'Type a message or paste an image...'
             }
             aria-label={isVi ? 'Nhập tin nhắn' : 'Type a message'}
-            className={`block w-full rounded-2xl border border-[#EADBCE] dark:border-stone-700 bg-[#FAF7F2] dark:bg-stone-800 text-[#2A211B] dark:text-stone-100 placeholder:text-[#9B8E83] focus:outline-none focus:ring-2 focus:ring-[#F5A764] resize-none max-h-24 ${
+            className={`block flex-1 min-w-0 bg-transparent border-0 text-[#2A211B] dark:text-stone-100 placeholder:text-[#9B8E83] focus:outline-none resize-none break-words [overflow-wrap:anywhere] ${
               compact
-                ? 'min-h-[38px] px-3 py-2 pr-[5.75rem] text-xs leading-5'
-                : 'min-h-[44px] px-3.5 py-[11px] pr-[6.75rem] text-sm leading-5'
+                ? 'min-h-[36px] max-h-[160px] pl-3 pr-1 py-2 text-xs leading-5'
+                : 'min-h-[42px] max-h-[200px] pl-3.5 pr-1 py-[11px] text-sm leading-5'
             }`}
           />
 
-          {!editingTarget && (
-            <>
-              <button
-                type="button"
-                disabled={isSending}
-                onClick={() => imageInputRef.current?.click()}
-                title={isVi ? 'Gửi ảnh / bill chuyển khoản' : 'Send image / payment receipt'}
-                aria-label={isVi ? 'Gửi ảnh đính kèm' : 'Send image attachment'}
-                className={`absolute ${compact ? 'right-[3.625rem]' : 'right-[4.625rem]'} bottom-1 p-1.5 rounded-xl transition cursor-pointer disabled:opacity-50 ${
-                  pendingImage
-                    ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
-                    : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
-                }`}
-              >
-                <ImagePlus className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-              </button>
+          <div className="flex items-center gap-1 shrink-0 pr-1.5 pb-1 self-end">
+            {draftText.length > 700 && (
+              <span className="text-[10px] text-[#9B8E83] tabular-nums pointer-events-none">
+                {draftText.length}/1000
+              </span>
+            )}
 
-              <button
-                type="button"
-                data-meetup-trigger="true"
-                onClick={() => {
-                  setShowEmojiPicker(false);
-                  setShowMeetupPicker((prev) => !prev);
-                }}
-                title={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
-                aria-label={isVi ? 'Gửi địa điểm hẹn giao dịch' : 'Send meetup location'}
-                aria-expanded={showMeetupPicker}
-                className={`absolute ${compact ? 'right-8' : 'right-10'} bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
-                  showMeetupPicker
-                    ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
-                    : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
-                }`}
-              >
-                <MapPin className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowMeetupPicker(false);
-              setShowEmojiPicker((prev) => !prev);
-            }}
-            aria-label={isVi ? 'Chèn biểu tượng cảm xúc' : 'Insert emoji'}
-            aria-expanded={showEmojiPicker}
-            className={`absolute right-1.5 bottom-1 p-1.5 rounded-xl transition cursor-pointer ${
-              showEmojiPicker
-                ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
-                : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
-            }`}
-          >
-            <Smile className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMeetupPicker(false);
+                setShowEmojiPicker((prev) => !prev);
+              }}
+              aria-label={isVi ? 'Chèn biểu tượng cảm xúc' : 'Insert emoji'}
+              aria-expanded={showEmojiPicker}
+              className={`p-1.5 rounded-xl transition cursor-pointer ${
+                showEmojiPicker
+                  ? 'bg-[#EFE8DD] dark:bg-stone-700 text-[#C46A28] dark:text-[#F5A764]'
+                  : 'text-[#75675C] dark:text-stone-400 hover:text-[#C46A28] dark:hover:text-[#F5A764] hover:bg-[#EFE8DD]/60 dark:hover:bg-stone-700/60'
+              }`}
+            >
+              <Smile className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+            </button>
+          </div>
 
           {showMeetupPicker && (
             <MeetupLocationPopover
@@ -2008,16 +2026,6 @@ export const ChatConversationPane: React.FC<ChatConversationPaneProps> = ({
               onSelect={handleInsertEmoji}
               onClose={() => setShowEmojiPicker(false)}
             />
-          )}
-
-          {draftText.length > 700 && (
-            <span
-              className={`text-[10px] text-[#9B8E83] absolute ${
-                compact ? 'right-24' : 'right-28'
-              } bottom-2 pointer-events-none`}
-            >
-              {draftText.length}/1000
-            </span>
           )}
         </div>
 
