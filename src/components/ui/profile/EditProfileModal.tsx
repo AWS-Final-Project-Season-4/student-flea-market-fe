@@ -1,22 +1,32 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Building2,
+  Camera,
+  CheckCircle2,
   FileText,
   GraduationCap,
   IdCard,
+  ImagePlus,
   MapPin,
   Phone,
   Save,
+  Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { ALLOWED_IMAGE_TYPES, removeAvatar, removeCover } from '@/lib/media-api';
 import { profileApi } from '@/lib/profile-api';
 import { useAuthStore } from '@/lib/auth-store';
 import type { UserDto } from '@/types/auth';
-import { translateProfileServerMessage } from './profile-helpers';
+import { ProfileImageCropModal } from './ProfileImageCropModal';
+import {
+  translateProfileServerMessage,
+  uploadCroppedProfileImage,
+  validateProfileSourceFile,
+} from './profile-helpers';
 
 const PHONE_REGEX = /^\+?[0-9]{9,15}$/;
 
@@ -25,11 +35,27 @@ interface EditProfileModalProps {
   language: 'vi' | 'en';
   onClose: () => void;
   onUpdated: (updated: UserDto) => void;
+  onMediaUpdated?: (updated: UserDto) => void;
 }
 
-export function EditProfileModal({ user, language, onClose, onUpdated }: EditProfileModalProps) {
+export function EditProfileModal({
+  user,
+  language,
+  onClose,
+  onUpdated,
+  onMediaUpdated,
+}: EditProfileModalProps) {
   const isVi = language === 'vi';
   const setUser = useAuthStore((s) => s.setUser);
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(user.coverUrl ?? null);
+  const [cropDraft, setCropDraft] = useState<{ file: File; kind: 'avatar' | 'cover' } | null>(null);
+  const [uploadingKind, setUploadingKind] = useState<'avatar' | 'cover' | null>(null);
+  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState(user.fullName || '');
   const [bio, setBio] = useState(user.bio || '');
@@ -41,13 +67,93 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isBusy = isSaving || uploadingKind !== null;
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSaving) onClose();
+      if (e.key === 'Escape' && !isBusy && !cropDraft) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isSaving, onClose]);
+  }, [isBusy, cropDraft, onClose]);
+
+  const handleSelectImageForCrop = (file: File, kind: 'avatar' | 'cover') => {
+    setError(null);
+    setMediaStatus(null);
+    const validationErr = validateProfileSourceFile(file, language);
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
+    setCropDraft({ file, kind });
+  };
+
+  const handleConfirmCroppedUpload = async (croppedFile: File, kind: 'avatar' | 'cover') => {
+    setError(null);
+    setMediaStatus(null);
+    setUploadingKind(kind);
+    try {
+      const updated = await uploadCroppedProfileImage(croppedFile, kind, language);
+      setAvatarUrl(updated.avatarUrl ?? null);
+      setCoverUrl(updated.coverUrl ?? null);
+      setUser(updated);
+      onMediaUpdated?.(updated);
+      setCropDraft(null);
+      setMediaStatus(
+        kind === 'avatar'
+          ? isVi
+            ? 'Đã cập nhật ảnh đại diện.'
+            : 'Avatar updated.'
+          : isVi
+            ? 'Đã cập nhật ảnh bìa.'
+            : 'Cover photo updated.'
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Không thể tải ảnh lên. Vui lòng thử lại.'
+            : 'Unable to upload image.';
+      setError(msg);
+      throw err instanceof Error ? err : new Error(msg);
+    } finally {
+      setUploadingKind(null);
+    }
+  };
+
+  const handleRemoveImage = async (kind: 'avatar' | 'cover') => {
+    if (isBusy) return;
+    setError(null);
+    setMediaStatus(null);
+    setUploadingKind(kind);
+    try {
+      const updated = kind === 'avatar' ? await removeAvatar() : await removeCover();
+      setAvatarUrl(updated.avatarUrl ?? null);
+      setCoverUrl(updated.coverUrl ?? null);
+      setUser(updated);
+      onMediaUpdated?.(updated);
+      setMediaStatus(
+        kind === 'avatar'
+          ? isVi
+            ? 'Đã gỡ ảnh đại diện.'
+            : 'Avatar removed.'
+          : isVi
+            ? 'Đã gỡ ảnh bìa.'
+            : 'Cover photo removed.'
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isVi
+            ? 'Không thể gỡ ảnh.'
+            : 'Unable to remove image.'
+      );
+    } finally {
+      setUploadingKind(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -116,52 +222,214 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
     }
   };
 
+  const avatarInitial = (fullName || user.fullName || 'S').charAt(0).toUpperCase();
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isSaving) onClose();
-      }}
-    >
+    <>
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-profile-modal-title"
-        className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#EADBCE] dark:border-stone-800 bg-white dark:bg-stone-900 shadow-2xl"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !isBusy && !cropDraft) onClose();
+        }}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-[#FCF9F4] dark:bg-stone-900 border-b border-[#EADBCE] dark:border-stone-800">
-          <div>
-            <h2
-              id="edit-profile-modal-title"
-              className="font-serif text-xl font-bold text-[#2A211B] dark:text-stone-100"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-profile-modal-title"
+          className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#EADBCE] dark:border-stone-800 bg-white dark:bg-stone-900 shadow-2xl"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-[#FCF9F4] dark:bg-stone-900 border-b border-[#EADBCE] dark:border-stone-800">
+            <div>
+              <h2
+                id="edit-profile-modal-title"
+                className="font-serif text-xl font-bold text-[#2A211B] dark:text-stone-100"
+              >
+                {isVi ? 'Chỉnh sửa hồ sơ cá nhân' : 'Edit Profile'}
+              </h2>
+              <p className="text-xs text-[#6D5D52] dark:text-stone-400 mt-0.5">
+                {isVi
+                  ? 'Tùy chỉnh ảnh đại diện, ảnh bìa, giới thiệu bản thân và khu vực giao dịch.'
+                  : 'Customize your avatar, cover photo, bio, and meetup location.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              aria-label={isVi ? 'Đóng' : 'Close'}
+              className="w-9 h-9 rounded-full flex items-center justify-center border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-800 text-[#6D5D52] dark:text-stone-300 hover:bg-[#FAF7F2] dark:hover:bg-stone-700 transition cursor-pointer disabled:opacity-50"
             >
-              {isVi ? 'Chỉnh sửa hồ sơ cá nhân' : 'Edit Profile'}
-            </h2>
-            <p className="text-xs text-[#6D5D52] dark:text-stone-400 mt-0.5">
-              {isVi
-                ? 'Cập nhật giới thiệu bản thân, thông tin sinh viên và khu vực giao dịch.'
-                : 'Update your bio, campus verification info, and meetup location.'}
-            </p>
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            aria-label={isVi ? 'Đóng' : 'Close'}
-            className="w-9 h-9 rounded-full flex items-center justify-center border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-800 text-[#6D5D52] dark:text-stone-300 hover:bg-[#FAF7F2] dark:hover:bg-stone-700 transition cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs sm:text-sm text-rose-700 dark:text-rose-300"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs sm:text-sm text-rose-700 dark:text-rose-300">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            {mediaStatus && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{mediaStatus}</span>
+              </div>
+            )}
+
+            {/* Cover + Circular Avatar Customizer */}
+            <div className="rounded-2xl border border-[#EFE8DD] dark:border-stone-800 bg-[#FBF8F3]/70 dark:bg-stone-800/40 overflow-hidden">
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept={ALLOWED_IMAGE_TYPES.join(',')}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleSelectImageForCrop(f, 'cover');
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept={ALLOWED_IMAGE_TYPES.join(',')}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleSelectImageForCrop(f, 'avatar');
+                  e.target.value = '';
+                }}
+              />
+
+              {/* Cover Preview */}
+              <div className="relative h-28 sm:h-32 bg-gradient-to-br from-[#F9E3C8] via-[#F2BE8A] to-[#C87434] dark:from-stone-800 dark:via-[#5E381B] dark:to-[#8C4D1E] overflow-hidden">
+                {coverUrl && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={coverUrl}
+                    alt={isVi ? 'Ảnh bìa hiện tại' : 'Current cover photo'}
+                    className="block w-full h-full object-cover object-center"
+                  />
+                )}
+                <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+                <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => coverInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-stone-900/90 hover:bg-white dark:hover:bg-stone-800 border border-[#EADBCE] dark:border-stone-700 text-xs font-bold text-[#2A211B] dark:text-stone-100 shadow-sm transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#C46A28] dark:text-[#F5A764]" />
+                    <span>
+                      {uploadingKind === 'cover'
+                        ? isVi
+                          ? 'Đang xử lý...'
+                          : 'Processing...'
+                        : coverUrl
+                          ? isVi
+                            ? 'Đổi ảnh bìa'
+                            : 'Change cover'
+                          : isVi
+                            ? 'Thêm ảnh bìa'
+                            : 'Add cover'}
+                    </span>
+                  </button>
+                  {coverUrl && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleRemoveImage('cover')}
+                      aria-label={isVi ? 'Gỡ ảnh bìa' : 'Remove cover'}
+                      className="p-1.5 rounded-xl bg-white/95 dark:bg-stone-900/90 hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-[#EADBCE] dark:border-stone-700 text-rose-600 dark:text-rose-400 shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Overlapping Circular Avatar Preview */}
+              <div className="px-4 pb-3.5 pt-2 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="relative -mt-10 shrink-0">
+                    <div className="w-20 h-20 rounded-full ring-4 ring-white dark:ring-stone-900 bg-gradient-to-br from-[#E89650] to-[#C46A28] text-white text-2xl font-bold shadow-md overflow-hidden">
+                      {avatarUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={avatarUrl}
+                          alt={fullName || user.fullName}
+                          className="block w-full h-full object-cover object-center"
+                        />
+                      ) : (
+                        <span className="w-full h-full flex items-center justify-center">
+                          {avatarInitial}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => avatarInputRef.current?.click()}
+                      aria-label={isVi ? 'Đổi ảnh đại diện' : 'Change avatar'}
+                      className="absolute right-0 bottom-0 w-7 h-7 rounded-full bg-white dark:bg-stone-800 border border-[#EADBCE] dark:border-stone-700 shadow flex items-center justify-center text-[#C46A28] dark:text-[#F5A764] hover:bg-[#FAF7F2] dark:hover:bg-stone-700 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold text-[#2A211B] dark:text-stone-100">
+                      {isVi ? 'Ảnh đại diện & Ảnh bìa' : 'Profile Picture & Cover'}
+                    </p>
+                    <p className="text-[11px] text-[#6D5D52] dark:text-stone-400">
+                      {isVi
+                        ? 'Chọn ảnh để kéo canh tròn vừa khít avatar hoặc kéo lên xuống cho ảnh bìa.'
+                        : 'Pick a photo to zoom/pan into the circle or drag cover up/down.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 text-xs font-semibold text-[#2A211B] dark:text-stone-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-[#C46A28] dark:text-[#F5A764]" />
+                    <span>
+                      {uploadingKind === 'avatar'
+                        ? isVi
+                          ? 'Đang lưu...'
+                          : 'Saving...'
+                        : isVi
+                          ? 'Đổi ảnh đại diện'
+                          : 'Change avatar'}
+                    </span>
+                  </button>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleRemoveImage('avatar')}
+                      aria-label={isVi ? 'Gỡ ảnh đại diện' : 'Remove avatar'}
+                      className="p-1.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
 
           {/* Bio */}
           <div>
@@ -306,14 +574,14 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
             <button
               type="button"
               onClick={onClose}
-              disabled={isSaving}
-              className="px-4 py-2.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 text-xs sm:text-sm font-semibold text-[#6D5D52] dark:text-stone-300 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer"
+              disabled={isBusy}
+              className="px-4 py-2.5 rounded-xl border border-[#EADBCE] dark:border-stone-700 text-xs sm:text-sm font-semibold text-[#6D5D52] dark:text-stone-300 hover:bg-[#FAF7F2] dark:hover:bg-stone-800 transition cursor-pointer disabled:opacity-50"
             >
               {isVi ? 'Hủy' : 'Cancel'}
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isBusy}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C46A28] hover:bg-[#B05B1E] dark:bg-[#F5A764] dark:hover:bg-[#E89650] text-white dark:text-stone-950 text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
@@ -323,5 +591,20 @@ export function EditProfileModal({ user, language, onClose, onUpdated }: EditPro
         </form>
       </div>
     </div>
+
+      {cropDraft && (
+        <ProfileImageCropModal
+          key={`${cropDraft.kind}-${cropDraft.file.name}-${cropDraft.file.lastModified}`}
+          file={cropDraft.file}
+          mode={cropDraft.kind}
+          language={language}
+          isUploading={uploadingKind === cropDraft.kind}
+          onCancel={() => {
+            if (!uploadingKind) setCropDraft(null);
+          }}
+          onConfirm={(croppedFile) => handleConfirmCroppedUpload(croppedFile, cropDraft.kind)}
+        />
+      )}
+    </>
   );
 }

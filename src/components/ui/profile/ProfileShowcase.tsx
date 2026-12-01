@@ -40,13 +40,8 @@ import { useAuthStore } from '@/lib/auth-store';
 import { itemsApi } from '@/lib/items-api';
 import {
   ALLOWED_IMAGE_TYPES,
-  MAX_AVATAR_BYTES,
   removeAvatar,
   removeCover,
-  uploadAvatar,
-  uploadCover,
-  validateImageFile,
-  waitForImage,
 } from '@/lib/media-api';
 import { profileApi } from '@/lib/profile-api';
 import { reviewsApi, type ReviewDto } from '@/lib/reviews-api';
@@ -58,12 +53,15 @@ import {
 import type { TrustMetricsDto, UserDto } from '@/types/auth';
 import { formatItemCodeDisplay, type ItemSummaryDto } from '@/types/item';
 import { EditProfileModal } from './EditProfileModal';
+import { ProfileImageCropModal } from './ProfileImageCropModal';
 import {
   formatFullDate,
   formatMemberSince,
   normalizeTrustRank,
   translateProfileServerMessage,
   TRUST_MILESTONES,
+  uploadCroppedProfileImage,
+  validateProfileSourceFile,
 } from './profile-helpers';
 
 export type ProfileTabKey = 'products' | 'about' | 'reviews' | 'followers' | 'following';
@@ -220,6 +218,7 @@ export function ProfileShowcase({
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [cropDraft, setCropDraft] = useState<{ file: File; kind: 'avatar' | 'cover' } | null>(null);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -399,35 +398,38 @@ export function ProfileShowcase({
     }
   };
 
+  const handleSelectImageForCrop = (file: File, kind: 'avatar' | 'cover') => {
+    setMediaError(null);
+    setMediaNotice(null);
+    setIsAvatarMenuOpen(false);
+    setIsCoverMenuOpen(false);
+
+    const validationErr = validateProfileSourceFile(file, language);
+    if (validationErr) {
+      setMediaError(validationErr);
+      return;
+    }
+
+    setCropDraft({ file, kind });
+  };
+
   const handleUploadImage = async (
     file: File,
     kind: 'avatar' | 'cover'
   ) => {
     setMediaError(null);
     setMediaNotice(null);
-    const validationErr = validateImageFile(file, MAX_AVATAR_BYTES);
-    if (validationErr) {
-      setMediaError(
-        isVi
-          ? 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP tối đa 5 MB.'
-          : validationErr
-      );
-      return;
-    }
 
     if (kind === 'avatar') setIsUploadingAvatar(true);
     else setIsUploadingCover(true);
 
     try {
-      const updated = kind === 'avatar' ? await uploadAvatar(file) : await uploadCover(file);
-      const targetUrl = kind === 'avatar' ? updated.avatarUrl : updated.coverUrl;
-      if (targetUrl) {
-        await waitForImage(targetUrl, 8, 1500);
-      }
+      const updated = await uploadCroppedProfileImage(file, kind, language);
       setAuthUser(updated);
       onUserUpdated?.(updated);
       setFailedAvatarUrl(null);
       setFailedCoverUrl(null);
+      setCropDraft(null);
       setMediaNotice(
         kind === 'avatar'
           ? isVi
@@ -444,6 +446,9 @@ export function ProfileShowcase({
         msg ||
           (isVi ? 'Không thể tải ảnh lên. Vui lòng thử lại.' : 'Unable to upload image.')
       );
+      throw err instanceof Error
+        ? err
+        : new Error(isVi ? 'Không thể tải ảnh lên. Vui lòng thử lại.' : 'Unable to upload image.');
     } finally {
       if (kind === 'avatar') {
         setIsUploadingAvatar(false);
@@ -684,7 +689,7 @@ export function ProfileShowcase({
                 src={profile.coverUrl!}
                 alt={isVi ? 'Ảnh bìa trang cá nhân' : 'Profile cover photo'}
                 onError={() => setFailedCoverUrl(profile.coverUrl ?? null)}
-                className="w-full h-full object-cover"
+                className="block w-full h-full object-cover object-center"
               />
             ) : (
               <div className="absolute inset-0">
@@ -713,7 +718,7 @@ export function ProfileShowcase({
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void handleUploadImage(f, 'cover');
+                  if (f) handleSelectImageForCrop(f, 'cover');
                   e.target.value = '';
                 }}
               />
@@ -771,17 +776,19 @@ export function ProfileShowcase({
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5">
               {/* Overlapping Avatar */}
               <div ref={avatarMenuRef} className="relative -mt-14 sm:-mt-16 shrink-0 self-start">
-                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full ring-4 ring-white dark:ring-stone-900 bg-gradient-to-br from-[#E89650] to-[#C46A28] flex items-center justify-center text-white text-4xl font-bold shadow-lg overflow-hidden">
+                <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full ring-4 ring-white dark:ring-stone-900 bg-gradient-to-br from-[#E89650] to-[#C46A28] text-white text-4xl font-bold shadow-lg overflow-hidden">
                   {hasAvatar ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={profile.avatarUrl!}
                       alt={profile.fullName}
                       onError={() => setFailedAvatarUrl(profile.avatarUrl ?? null)}
-                      className="w-full h-full object-cover"
+                      className="block w-full h-full object-cover object-center"
                     />
                   ) : (
-                    <span>{avatarInitial}</span>
+                    <span className="w-full h-full flex items-center justify-center">
+                      {avatarInitial}
+                    </span>
                   )}
                 </div>
 
@@ -794,7 +801,7 @@ export function ProfileShowcase({
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (f) void handleUploadImage(f, 'avatar');
+                        if (f) handleSelectImageForCrop(f, 'avatar');
                         e.target.value = '';
                       }}
                     />
@@ -1772,11 +1779,33 @@ export function ProfileShowcase({
           user={rawUser}
           language={language}
           onClose={() => setIsEditOpen(false)}
+          onMediaUpdated={(updated) => {
+            onUserUpdated?.(updated);
+            setFailedAvatarUrl(null);
+            setFailedCoverUrl(null);
+            void onRefreshProfile?.();
+          }}
           onUpdated={(updated) => {
             onUserUpdated?.(updated);
             setMediaNotice(isVi ? 'Đã lưu thay đổi hồ sơ.' : 'Profile updated.');
             void onRefreshProfile?.();
           }}
+        />
+      )}
+
+      {isOwner && cropDraft && (
+        <ProfileImageCropModal
+          key={`${cropDraft.kind}-${cropDraft.file.name}-${cropDraft.file.lastModified}`}
+          file={cropDraft.file}
+          mode={cropDraft.kind}
+          language={language}
+          isUploading={cropDraft.kind === 'avatar' ? isUploadingAvatar : isUploadingCover}
+          onCancel={() => {
+            if (!isUploadingAvatar && !isUploadingCover) {
+              setCropDraft(null);
+            }
+          }}
+          onConfirm={(croppedFile) => handleUploadImage(croppedFile, cropDraft.kind)}
         />
       )}
 

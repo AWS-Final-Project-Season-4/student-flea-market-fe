@@ -1,4 +1,50 @@
-import type { TrustMetricsDto } from '@/types/auth';
+import {
+  ALLOWED_IMAGE_TYPES,
+  MAX_AVATAR_BYTES,
+  uploadAvatar,
+  uploadCover,
+  validateImageFile,
+  waitForImage,
+} from '@/lib/media-api';
+import type { TrustMetricsDto, UserDto } from '@/types/auth';
+
+const MAX_RAW_CROP_SOURCE_BYTES = 20 * 1024 * 1024;
+
+export function validateProfileSourceFile(file: File, language: 'vi' | 'en'): string | null {
+  const isVi = language === 'vi';
+  if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    return isVi
+      ? 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.'
+      : 'Only JPG, PNG or WebP images are allowed.';
+  }
+  if (file.size > MAX_RAW_CROP_SOURCE_BYTES) {
+    return isVi
+      ? 'Ảnh gốc quá lớn (tối đa 20 MB).'
+      : 'Source image is too large (max 20 MB).';
+  }
+  return null;
+}
+
+export async function uploadCroppedProfileImage(
+  croppedFile: File,
+  kind: 'avatar' | 'cover',
+  language: 'vi' | 'en'
+): Promise<UserDto> {
+  const sizeErr = validateImageFile(croppedFile, MAX_AVATAR_BYTES);
+  if (sizeErr) {
+    throw new Error(
+      language === 'vi'
+        ? 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP tối đa 5 MB.'
+        : sizeErr
+    );
+  }
+  const updated = kind === 'avatar' ? await uploadAvatar(croppedFile) : await uploadCover(croppedFile);
+  const targetUrl = kind === 'avatar' ? updated.avatarUrl : updated.coverUrl;
+  if (targetUrl) {
+    await waitForImage(targetUrl, 8, 1500);
+  }
+  return updated;
+}
 
 export interface NormalizedTrustRank {
   trustPoints: number;
