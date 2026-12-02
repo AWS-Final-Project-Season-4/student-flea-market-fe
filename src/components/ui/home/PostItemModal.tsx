@@ -110,10 +110,11 @@ export const PostItemModal: React.FC<PostItemModalProps> = ({
           { id: 3, name: 'Thời trang', slug: 'thoi-trang', order: 3, itemCount: 0 },
           { id: 4, name: 'Đồ gia dụng', slug: 'do-gia-dung', order: 4, itemCount: 0 },
           { id: 5, name: 'Điện tử', slug: 'dien-tu', order: 5, itemCount: 0 },
-          { id: 6, name: 'Thể thao & Sức khỏe', slug: 'the-thao-suc-khoe', order: 6, itemCount: 0 },
-          { id: 7, name: 'Phụ kiện xe', slug: 'phu-kien-xe', order: 7, itemCount: 0 },
-          { id: 8, name: 'Nhạc cụ', slug: 'nhac-cu', order: 8, itemCount: 0 },
-          { id: 9, name: 'Khác', slug: 'khac', order: 9, itemCount: 0 },
+          { id: 6, name: 'Thể thao & Thực phẩm bổ sung', slug: 'the-thao-thuc-pham-bo-sung', order: 6, itemCount: 0 },
+          { id: 7, name: 'Sắc đẹp & Sức khỏe', slug: 'sac-dep-suc-khoe', order: 7, itemCount: 0 },
+          { id: 8, name: 'Phụ kiện xe', slug: 'phu-kien-xe', order: 8, itemCount: 0 },
+          { id: 9, name: 'Nhạc cụ', slug: 'nhac-cu', order: 9, itemCount: 0 },
+          { id: 10, name: 'Khác', slug: 'khac', order: 10, itemCount: 0 },
         ]);
       });
 
@@ -250,6 +251,16 @@ export const PostItemModal: React.FC<PostItemModalProps> = ({
             (detected.categoryId === 'electronics' && c.slug.includes('dien-tu')) ||
             (detected.categoryId === 'dorm-living' && c.slug.includes('gia-dung')) ||
             (detected.categoryId === 'fashion' && c.slug.includes('thoi-trang')) ||
+            (detected.categoryId === 'sports-supplements' &&
+              (c.slug.includes('the-thao') ||
+                c.slug.includes('thuc-pham-bo-sung') ||
+                c.slug.includes('sport') ||
+                c.slug.includes('supplement'))) ||
+            (detected.categoryId === 'beauty-health' &&
+              (c.slug.includes('sac-dep') ||
+                c.slug.includes('suc-khoe') ||
+                c.slug.includes('beauty') ||
+                c.slug.includes('health'))) ||
             (detected.categoryId === 'phu-kien-xe' && c.slug.includes('phu-kien-xe'))
         );
         if (matched) {
