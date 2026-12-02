@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Eye, Heart, MapPin, ShoppingCart, Trash2 } from 'lucide-react';
+import { isStaffUser } from '@/types/auth';
 import { ProductItem, formatItemCodeDisplay } from '@/types/item';
 import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { useAuthStore } from '@/lib/auth-store';
@@ -45,7 +46,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     const { language } = useLanguageStore();
     const t = DICTIONARY[language];
     const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-    const currentUserId = useAuthStore((s) => s.user?.id);
+    const currentUser = useAuthStore((s) => s.user);
+    const currentUserId = currentUser?.id;
+    const isStaff = isStaffUser(currentUser);
     const favEntry = useItemInteractionStore((s) => s.favorites[product.id]);
     const setFavorite = useItemInteractionStore((s) => s.setFavorite);
 
@@ -211,7 +214,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
 
             {/* Bottom Action Buttons */}
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className="mt-2.5 flex items-center gap-1.5">
                 {isOwner && onDelete ? (
                     <>
                         <Link
@@ -230,7 +233,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                             }}
                             title={language === 'vi' ? 'Gỡ tin đăng' : 'Remove listing'}
                             aria-label={language === 'vi' ? 'Gỡ tin đăng' : 'Remove listing'}
-                            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 transition-all active:scale-95 cursor-pointer"
+                            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 transition-all active:scale-95 cursor-pointer shrink-0"
                         >
                             <Trash2 aria-hidden="true" className="w-4 h-4" />
                         </button>
@@ -244,7 +247,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                                 e.preventDefault();
                                 onContact?.(product);
                             }}
-                            className="flex-1 min-h-[40px] py-2 px-2 rounded-xl bg-[#F3E8DA] hover:bg-[#E7D6C0] dark:bg-stone-800 dark:hover:bg-stone-700 active:scale-98 text-[#3D2B1F] dark:text-stone-100 border border-[#DEC9B0] dark:border-stone-600 font-semibold text-xs sm:text-sm shadow-2xs transition-all text-center cursor-pointer"
+                            className="flex-1 min-h-[40px] py-1.5 px-2 rounded-xl bg-[#F3E8DA] hover:bg-[#E7D6C0] dark:bg-stone-800 dark:hover:bg-stone-700 active:scale-98 text-[#3D2B1F] dark:text-stone-100 border border-[#DEC9B0] dark:border-stone-600 font-semibold text-[11px] sm:text-xs leading-tight shadow-2xs transition-all text-center cursor-pointer"
                         >
                             {t.productCard.contactBtn}
                         </button>
@@ -273,12 +276,37 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                                         ? 'Thêm vào giỏ hàng'
                                         : 'Add to cart'
                                 }
-                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#DFC9AE] hover:bg-[#D2B796] dark:bg-stone-800 dark:hover:bg-stone-700 text-[#3D2B1F] dark:text-stone-100 border border-[#CEB290] dark:border-stone-600 transition-all active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                                className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#DFC9AE] hover:bg-[#D2B796] dark:bg-stone-800 dark:hover:bg-stone-700 text-[#3D2B1F] dark:text-stone-100 border border-[#CEB290] dark:border-stone-600 transition-all active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
                             >
                                 <ShoppingCart
                                     aria-hidden="true"
                                     className="w-4 h-4"
                                 />
+                            </button>
+                        )}
+
+                        {/* Staff (Admin / Moderator) Takedown Button */}
+                        {isStaff && onDelete && (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onDelete(product);
+                                }}
+                                title={
+                                    language === 'vi'
+                                        ? 'Gỡ sản phẩm (Admin / Moderator)'
+                                        : 'Remove listing (Admin / Moderator)'
+                                }
+                                aria-label={
+                                    language === 'vi'
+                                        ? 'Gỡ sản phẩm khỏi sàn'
+                                        : 'Remove listing from marketplace'
+                                }
+                                className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 transition-all active:scale-95 cursor-pointer shrink-0"
+                            >
+                                <Trash2 aria-hidden="true" className="w-4 h-4" />
                             </button>
                         )}
                     </>

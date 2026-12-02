@@ -13,6 +13,7 @@ interface ConfirmDeleteItemModalProps {
   } | null;
   isDeleting: boolean;
   error: string | null;
+  isStaffModeration?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -21,6 +22,7 @@ export const ConfirmDeleteItemModal: React.FC<ConfirmDeleteItemModalProps> = ({
   item,
   isDeleting,
   error,
+  isStaffModeration = false,
   onCancel,
   onConfirm,
 }) => {
@@ -67,12 +69,22 @@ export const ConfirmDeleteItemModal: React.FC<ConfirmDeleteItemModalProps> = ({
               id="confirm-delete-item-title"
               className="font-serif text-lg font-bold text-[#2A211B] dark:text-stone-100"
             >
-              {isVi ? 'Gỡ tin đăng này?' : 'Remove this listing?'}
+              {isStaffModeration
+                ? isVi
+                  ? 'Gỡ sản phẩm vi phạm khỏi sàn?'
+                  : 'Remove listing (Staff Takedown)?'
+                : isVi
+                  ? 'Gỡ tin đăng này?'
+                  : 'Remove this listing?'}
             </h3>
             <p className="text-xs text-[#6D5D52] dark:text-stone-400 mt-1 leading-relaxed">
-              {isVi
-                ? 'Tin đăng sẽ bị ẩn khỏi sàn và người mua khác sẽ không thể đặt hàng nữa. Lịch sử giao dịch trước đó vẫn được giữ nguyên.'
-                : 'This listing will be hidden from the marketplace so others cannot order it. Any prior transaction history will remain intact.'}
+              {isStaffModeration
+                ? isVi
+                  ? 'Sản phẩm sẽ bị ẩn ngay khỏi trang chủ và tìm kiếm (Admin/Moderator gỡ do duyệt nhầm hoặc không đạt quy định). Lịch sử giao dịch trước đó vẫn được giữ nguyên.'
+                  : 'This listing will be hidden immediately from the marketplace by staff. Any prior transaction history remains intact.'
+                : isVi
+                  ? 'Tin đăng sẽ bị ẩn khỏi sàn và người mua khác sẽ không thể đặt hàng nữa. Lịch sử giao dịch trước đó vẫn được giữ nguyên.'
+                  : 'This listing will be hidden from the marketplace so others cannot order it. Any prior transaction history will remain intact.'}
             </p>
           </div>
         </div>

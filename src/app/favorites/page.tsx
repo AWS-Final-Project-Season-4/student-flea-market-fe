@@ -8,12 +8,15 @@ import { Navbar } from '@/components/ui/layout/Navbar';
 import { ProductCard } from '@/components/ui/home/ProductCard';
 import { SellerContactModal } from '@/components/ui/home/SellerContactModal';
 import { AuthRequiredModal } from '@/components/ui/auth/AuthRequiredModal';
+import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
 import { useAuthStore } from '@/lib/auth-store';
 import { useCartStore } from '@/lib/cart-store';
 import { useLanguageStore } from '@/lib/language-store';
 import { favoritesApi } from '@/lib/favorites-api';
+import { itemsApi } from '@/lib/items-api';
 import { subscribeAppSync } from '@/lib/app-sync';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
+import { isStaffUser } from '@/types/auth';
 import { mapItemSummaryToProduct, ProductItem } from '@/types/item';
 
 function FavoritesContent() {
@@ -23,6 +26,7 @@ function FavoritesContent() {
   const isVi = language === 'vi';
 
   const addToCart = useCartStore((s) => s.addToCart);
+  const removeFromCart = useCartStore((s) => s.removeFromCart);
   const favMap = useItemInteractionStore((s) => s.favorites);
 
   const [items, setItems] = useState<ProductItem[]>([]);
@@ -35,6 +39,9 @@ function FavoritesContent() {
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
   const [isSellerContactOpen, setIsSellerContactOpen] = useState<boolean>(false);
   const [isAuthRequiredOpen, setIsAuthRequiredOpen] = useState<boolean>(false);
+  const [itemToDelete, setItemToDelete] = useState<ProductItem | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     initAuth();
@@ -148,6 +155,34 @@ function FavoritesContent() {
     setToastMsg(isVi ? 'Đã thêm sản phẩm vào giỏ hàng!' : 'Added to cart!');
   };
 
+  const handleConfirmDeleteItem = async () => {
+    if (!itemToDelete || isDeletingItem) return;
+    setIsDeletingItem(true);
+    setDeleteError(null);
+    try {
+      await itemsApi.deleteItem(itemToDelete.id);
+      setItems((prev) => prev.filter((p) => p.id !== itemToDelete.id));
+      setTotalCount((prev) => Math.max(0, prev - 1));
+      if (user) {
+        removeFromCart(user.id, itemToDelete.id);
+      }
+      const deletedTitle = itemToDelete.title;
+      setItemToDelete(null);
+      setToastMsg(
+        isVi ? `Đã gỡ sản phẩm "${deletedTitle}".` : `Removed listing "${deletedTitle}".`
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setDeleteError(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          (isVi ? 'Không thể gỡ tin đăng. Vui lòng thử lại.' : 'Failed to remove listing.')
+      );
+    } finally {
+      setIsDeletingItem(false);
+    }
+  };
+
   if (!isInitialized || !isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#FCF9F4] dark:bg-stone-950 flex flex-col">
@@ -182,6 +217,22 @@ function FavoritesContent() {
         isOpen={isAuthRequiredOpen}
         onClose={() => setIsAuthRequiredOpen(false)}
         product={selectedProduct}
+      />
+
+      <ConfirmDeleteItemModal
+        item={itemToDelete}
+        isDeleting={isDeletingItem}
+        error={deleteError}
+        isStaffModeration={Boolean(
+          itemToDelete && user?.id !== itemToDelete.sellerId && isStaffUser(user)
+        )}
+        onCancel={() => {
+          if (!isDeletingItem) {
+            setItemToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDeleteItem()}
       />
 
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -328,6 +379,10 @@ function FavoritesContent() {
                 key={product.id}
                 product={product}
                 onAddToCart={handleAddToCart}
+                onDelete={(prod) => {
+                  setDeleteError(null);
+                  setItemToDelete(prod);
+                }}
                 onContact={(prod) => {
                   setSelectedProduct(prod);
                   setIsSellerContactOpen(true);

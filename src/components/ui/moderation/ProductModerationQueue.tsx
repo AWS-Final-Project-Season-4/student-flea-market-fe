@@ -13,9 +13,12 @@ import {
   Search,
   ShieldAlert,
   Store,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
+import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
+import { itemsApi } from '@/lib/items-api';
 import { moderatorApi, ModerationQueueItemDto } from '@/lib/moderator-api';
 import { useLanguageStore } from '@/lib/language-store';
 import { formatItemCodeDisplay } from '@/types/item';
@@ -56,6 +59,9 @@ export const ProductModerationQueue: React.FC = () => {
   const [inspectImgIdx, setInspectImgIdx] = useState(0);
   const [rejectTarget, setRejectTarget] = useState<ModerationQueueItemDto | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [takedownTarget, setTakedownTarget] = useState<ModerationQueueItemDto | null>(null);
+  const [isTakingDown, setIsTakingDown] = useState(false);
+  const [takedownError, setTakedownError] = useState<string | null>(null);
 
   const loadItems = useCallback(
     async (filter: StatusFilter = statusFilter, q: string = keyword) => {
@@ -120,7 +126,7 @@ export const ProductModerationQueue: React.FC = () => {
           setItems(res.items || []);
           setTotalCount(res.totalCount || 0);
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     window.addEventListener('sfm:staff-queue-updated', onQueueUpdated);
     return () => window.removeEventListener('sfm:staff-queue-updated', onQueueUpdated);
@@ -177,6 +183,36 @@ export const ProductModerationQueue: React.FC = () => {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to reject listing.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmTakedown = async () => {
+    if (!takedownTarget || isTakingDown) return;
+    setIsTakingDown(true);
+    setTakedownError(null);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await itemsApi.deleteItem(takedownTarget.id);
+      const removedTitle = takedownTarget.title;
+      const removedCode = formatItemCodeDisplay(takedownTarget.itemCode);
+      if (inspectItem?.id === takedownTarget.id) setInspectItem(null);
+      setTakedownTarget(null);
+      setNoticeMsg(
+        isVi
+          ? `Đã gỡ sản phẩm "${removedTitle}" (${removedCode}) khỏi sàn.`
+          : `Removed "${removedTitle}" (${removedCode}) from marketplace.`
+      );
+      await loadItems();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setTakedownError(
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
+        (isVi ? 'Không thể gỡ sản phẩm. Vui lòng thử lại.' : 'Failed to remove listing.')
+      );
+    } finally {
+      setIsTakingDown(false);
     }
   };
 
@@ -306,11 +342,10 @@ export const ProductModerationQueue: React.FC = () => {
                 setIsLoading(true);
                 setStatusFilter(tab.id);
               }}
-              className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                statusFilter === tab.id
+              className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${statusFilter === tab.id
                   ? 'bg-[#DFCBB2] dark:bg-[#F5A764] text-[#2A211B] dark:text-stone-950 border border-[#CBB192] dark:border-[#F5A764] shadow-2xs'
                   : 'bg-[#F5EFE7] dark:bg-stone-800 text-[#5E4E42] dark:text-stone-300 hover:bg-[#EAE0D2] dark:hover:bg-stone-700'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -441,7 +476,23 @@ export const ProductModerationQueue: React.FC = () => {
                     <span>{isVi ? 'Soi chi tiết & ảnh' : 'Inspect Details'}</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {it.status !== 7 && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setTakedownError(null);
+                          setTakedownTarget(it);
+                        }}
+                        title={isVi ? 'Gỡ sản phẩm khỏi sàn' : 'Remove listing from marketplace'}
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-stone-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isVi ? 'Gỡ tin' : 'Remove'}</span>
+                      </button>
+                    )}
+
                     {it.status !== 6 && (
                       <button
                         type="button"
@@ -522,11 +573,10 @@ export const ProductModerationQueue: React.FC = () => {
                         key={img.id}
                         type="button"
                         onClick={() => setInspectImgIdx(idx)}
-                        className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer ${
-                          idx === inspectImgIdx
+                        className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer ${idx === inspectImgIdx
                             ? 'border-[#C46A28] dark:border-[#F5A764]'
                             : 'border-[#EADBCE] dark:border-stone-700 opacity-75'
-                        }`}
+                          }`}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img.imageUrl} alt="" className="w-full h-full object-cover" />
@@ -578,7 +628,20 @@ export const ProductModerationQueue: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              {inspectItem.status !== 7 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTakedownError(null);
+                    setTakedownTarget(inspectItem);
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-stone-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isVi ? 'Gỡ khỏi sàn' : 'Remove Listing'}</span>
+                </button>
+              )}
               {inspectItem.status !== 6 && (
                 <button
                   type="button"
@@ -694,6 +757,19 @@ export const ProductModerationQueue: React.FC = () => {
           </form>
         </div>
       )}
+      <ConfirmDeleteItemModal
+        item={takedownTarget}
+        isDeleting={isTakingDown}
+        error={takedownError}
+        isStaffModeration={true}
+        onCancel={() => {
+          if (!isTakingDown) {
+            setTakedownTarget(null);
+            setTakedownError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmTakedown()}
+      />
     </div>
   );
 };
