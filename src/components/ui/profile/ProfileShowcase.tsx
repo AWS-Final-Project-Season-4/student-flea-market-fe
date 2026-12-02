@@ -205,7 +205,7 @@ export function ProfileShowcase({
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('products');
   const [itemSearch, setItemSearch] = useState('');
-  const [ownerStatusFilter, setOwnerStatusFilter] = useState<'all' | 'available' | 'pending' | 'sold'>('all');
+  const [ownerStatusFilter, setOwnerStatusFilter] = useState<'all' | 'available' | 'pending'>('all');
 
   // Edit profile modal
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -562,13 +562,17 @@ export function ProfileShowcase({
     }
   };
 
+  const visibleItems = useMemo(
+    () => items.filter((item) => item.status !== 2 && item.status !== 4),
+    [items]
+  );
+
   const filteredItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
-    return items.filter((item) => {
+    return visibleItems.filter((item) => {
       if (isOwner) {
         if (ownerStatusFilter === 'available' && item.status !== 1 && item.status !== 3) return false;
         if (ownerStatusFilter === 'pending' && item.status !== 5 && item.status !== 6) return false;
-        if (ownerStatusFilter === 'sold' && item.status !== 4) return false;
       }
       if (!q) return true;
       return (
@@ -577,9 +581,11 @@ export function ProfileShowcase({
         (item.categoryName || '').toLowerCase().includes(q)
       );
     });
-  }, [items, itemSearch, isOwner, ownerStatusFilter]);
+  }, [visibleItems, itemSearch, isOwner, ownerStatusFilter]);
 
-  const productCount = isOwner ? items.length : Math.max(items.length, profile.activeItemCount ?? 0);
+  const productCount = isOwner
+    ? visibleItems.length
+    : Math.max(visibleItems.length, profile.activeItemCount ?? 0);
   const displayHandle = profile.username
     ? `@${profile.username}`
     : profile.email
@@ -1283,28 +1289,35 @@ export function ProfileShowcase({
             </div>
 
             {isOwner && (
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { key: 'all', label: isVi ? 'Tất cả' : 'All' },
-                    { key: 'available', label: isVi ? 'Đang bán' : 'Available' },
-                    { key: 'pending', label: isVi ? 'Chờ duyệt / Từ chối' : 'Pending / Rejected' },
-                    { key: 'sold', label: isVi ? 'Đã bán' : 'Sold' },
-                  ] as const
-                ).map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    onClick={() => setOwnerStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                      ownerStatusFilter === pill.key
-                        ? 'bg-[#C46A28] text-white border-[#C46A28] dark:bg-[#F5A764] dark:text-stone-950 dark:border-[#F5A764]'
-                        : 'bg-[#FAF7F2] dark:bg-stone-800 border-[#EADBCE] dark:border-stone-700 text-[#6D5D52] dark:text-stone-300 hover:bg-[#EFE8DD] dark:hover:bg-stone-700'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { key: 'all', label: isVi ? 'Tất cả' : 'All' },
+                      { key: 'available', label: isVi ? 'Đang bán' : 'Available' },
+                      { key: 'pending', label: isVi ? 'Chờ duyệt / Từ chối' : 'Pending / Rejected' },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setOwnerStatusFilter(pill.key)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                        ownerStatusFilter === pill.key
+                          ? 'bg-[#C46A28] text-white border-[#C46A28] dark:bg-[#F5A764] dark:text-stone-950 dark:border-[#F5A764]'
+                          : 'bg-[#FAF7F2] dark:bg-stone-800 border-[#EADBCE] dark:border-stone-700 text-[#6D5D52] dark:text-stone-300 hover:bg-[#EFE8DD] dark:hover:bg-stone-700'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+                <Link
+                  href="/transactions"
+                  className="text-xs font-semibold text-[#C46A28] dark:text-[#F5A764] hover:underline"
+                >
+                  {isVi ? 'Xem đồ đã bán tại Lịch sử giao dịch →' : 'View sold items in Transactions →'}
+                </Link>
               </div>
             )}
 
@@ -1424,7 +1437,7 @@ export function ProfileShowcase({
                             {isVi ? 'Xem chi tiết' : 'View'}
                           </Link>
 
-                          {(isOwner || isStaffViewer) && it.status !== 2 && it.status !== 7 && (
+                          {(isOwner || isStaffViewer) && it.status !== 2 && (
                             <button
                               type="button"
                               onClick={() => {
