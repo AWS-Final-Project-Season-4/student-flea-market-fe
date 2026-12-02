@@ -1289,35 +1289,27 @@ export function ProfileShowcase({
             </div>
 
             {isOwner && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(
-                    [
-                      { key: 'all', label: isVi ? 'Tất cả' : 'All' },
-                      { key: 'available', label: isVi ? 'Đang bán' : 'Available' },
-                      { key: 'pending', label: isVi ? 'Chờ duyệt / Từ chối' : 'Pending / Rejected' },
-                    ] as const
-                  ).map((pill) => (
-                    <button
-                      key={pill.key}
-                      type="button"
-                      onClick={() => setOwnerStatusFilter(pill.key)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                        ownerStatusFilter === pill.key
-                          ? 'bg-[#C46A28] text-white border-[#C46A28] dark:bg-[#F5A764] dark:text-stone-950 dark:border-[#F5A764]'
-                          : 'bg-[#FAF7F2] dark:bg-stone-800 border-[#EADBCE] dark:border-stone-700 text-[#6D5D52] dark:text-stone-300 hover:bg-[#EFE8DD] dark:hover:bg-stone-700'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
-                <Link
-                  href="/transactions"
-                  className="text-xs font-semibold text-[#C46A28] dark:text-[#F5A764] hover:underline"
-                >
-                  {isVi ? 'Xem đồ đã bán tại Lịch sử giao dịch →' : 'View sold items in Transactions →'}
-                </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { key: 'all', label: isVi ? 'Tất cả' : 'All' },
+                    { key: 'available', label: isVi ? 'Đang bán' : 'Available' },
+                    { key: 'pending', label: isVi ? 'Chờ duyệt / Từ chối' : 'Pending / Rejected' },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => setOwnerStatusFilter(pill.key)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                      ownerStatusFilter === pill.key
+                        ? 'bg-[#C46A28] text-white border-[#C46A28] dark:bg-[#F5A764] dark:text-stone-950 dark:border-[#F5A764]'
+                        : 'bg-[#FAF7F2] dark:bg-stone-800 border-[#EADBCE] dark:border-stone-700 text-[#6D5D52] dark:text-stone-300 hover:bg-[#EFE8DD] dark:hover:bg-stone-700'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
               </div>
             )}
 
