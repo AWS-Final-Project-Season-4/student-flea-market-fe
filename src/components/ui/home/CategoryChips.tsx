@@ -48,7 +48,7 @@ function resolveCategoryIconBySlug(slug: string): CategoryItem['iconName'] {
     if (s.includes('elec') || s.includes('dien-tu') || s.includes('tech')) return 'Laptop';
     if (s.includes('dorm') || s.includes('home') || s.includes('gia-dung')) return 'Home';
     if (s.includes('fashion') || s.includes('thoi-trang')) return 'Shirt';
-    if (s.includes('sac-dep') || s.includes('beauty')) return 'Lipstick';
+    if (s.includes('sac-dep') || s.includes('beauty') || s === 'the-thao-suc-khoe') return 'Lipstick';
     if (
         s.includes('the-thao') ||
         s.includes('thuc-pham-bo-sung') ||
@@ -231,7 +231,7 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({
                         <div
                             role="menu"
                             aria-label={language === 'vi' ? 'Các danh mục còn lại' : 'Additional categories'}
-                            className="absolute right-0 mt-2 w-60 rounded-2xl bg-white dark:bg-stone-900 border border-[#EADBCE] dark:border-stone-700 shadow-xl dark:shadow-black/50 p-1.5 z-40 animate-in fade-in zoom-in-95 duration-150"
+                            className="absolute right-0 mt-2 w-64 sm:w-72 rounded-2xl bg-white dark:bg-stone-900 border border-[#EADBCE] dark:border-stone-700 shadow-xl dark:shadow-black/50 p-1.5 z-40 animate-in fade-in zoom-in-95 duration-150"
                         >
                             {overflowChips.map((category) => {
                                 const isActive = activeCategory === category.id;
