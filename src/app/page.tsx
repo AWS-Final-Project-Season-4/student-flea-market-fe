@@ -27,6 +27,7 @@ import { useLanguageStore, DICTIONARY } from '@/lib/language-store';
 import { itemsApi } from '@/lib/items-api';
 import { subscribeAppSync } from '@/lib/app-sync';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
+import { isStaffUser } from '@/types/auth';
 import {
   ItemDetailDto,
   ItemSearchQuery,
@@ -269,6 +270,9 @@ function HomeContent() {
         item={itemToDelete}
         isDeleting={isDeletingItem}
         error={deleteError}
+        isStaffModeration={Boolean(
+          itemToDelete && user?.id !== itemToDelete.sellerId && isStaffUser(user)
+        )}
         onCancel={() => {
           if (!isDeletingItem) {
             setItemToDelete(null);

@@ -60,6 +60,21 @@ export interface UserDto {
   lastFalseReportWarnedAt?: string | null;
 }
 
+export function isStaffUser(
+  user: Pick<UserDto, 'isAdmin' | 'isModerator' | 'isStaff' | 'role' | 'roleName'> | null | undefined
+): boolean {
+  if (!user) return false;
+  return Boolean(
+    user.isAdmin ||
+      user.isModerator ||
+      user.isStaff ||
+      user.role === 1 ||
+      user.role === 3 ||
+      user.roleName === 'Admin' ||
+      user.roleName === 'Moderator'
+  );
+}
+
 export interface AuthResultDto {
   accessToken: string;
   refreshToken: string;

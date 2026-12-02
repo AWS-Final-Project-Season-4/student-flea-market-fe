@@ -42,6 +42,7 @@ import { useLanguageStore } from '@/lib/language-store';
 import { useItemInteractionStore } from '@/lib/item-interaction-store';
 import { formatItemCodeDisplay, ProductItem } from '@/types/item';
 import type { ItemDetailDto } from '@/types/item';
+import { isStaffUser } from '@/types/auth';
 
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=800&auto=format&fit=crop&q=80';
@@ -186,6 +187,7 @@ export default function ProductDetailPage() {
   const isReserved = Boolean(item && item.status === 1 && maxStock <= 0);
   const isSoldOrUnavailable = !item || item.status !== 1 || maxStock <= 0;
   const isOwner = Boolean(user && item && user.id === item.seller.id);
+  const canModerateRemove = Boolean(!isOwner && isStaffUser(user) && item && item.status !== 7);
 
   const isLiked = favEntry ? favEntry.isFavorited : Boolean(item?.isFavorited);
   const favCount = favEntry ? favEntry.favoriteCount : (item?.favoriteCount ?? 0);
@@ -334,7 +336,7 @@ export default function ProductDetailPage() {
         removeFromCart(user.id, item.id);
       }
       setIsDeleteConfirmOpen(false);
-      router.push('/profile#my-listings');
+      router.push(isOwner ? '/profile#my-listings' : '/');
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
       setDeleteError(
@@ -402,6 +404,7 @@ export default function ProductDetailPage() {
         item={isDeleteConfirmOpen && item ? item : null}
         isDeleting={isDeletingItem}
         error={deleteError}
+        isStaffModeration={canModerateRemove}
         onCancel={() => {
           if (!isDeletingItem) {
             setIsDeleteConfirmOpen(false);
@@ -1012,6 +1015,25 @@ export default function ProductDetailPage() {
                           : 'Report Listing (stock photos, improper approval, scam...)'}
                       </span>
                     </button>
+
+                    {/* Staff (Admin / Moderator) Direct Takedown */}
+                    {canModerateRemove && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setIsDeleteConfirmOpen(true);
+                        }}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>
+                          {isVi
+                            ? 'Quản trị: Gỡ sản phẩm khỏi sàn'
+                            : 'Staff Action: Remove Listing'}
+                        </span>
+                      </button>
+                    )}
                   </>
                 )}
               </div>

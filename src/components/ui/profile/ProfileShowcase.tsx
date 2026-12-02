@@ -50,7 +50,7 @@ import {
   type SellerProfileDto,
   sellerApi,
 } from '@/lib/seller-api';
-import type { TrustMetricsDto, UserDto } from '@/types/auth';
+import { isStaffUser, type TrustMetricsDto, type UserDto } from '@/types/auth';
 import { formatItemCodeDisplay, type ItemSummaryDto } from '@/types/item';
 import { EditProfileModal } from './EditProfileModal';
 import { ProfileImageCropModal } from './ProfileImageCropModal';
@@ -199,6 +199,7 @@ export function ProfileShowcase({
   const isVi = language === 'vi';
   const router = useRouter();
   const viewer = useAuthStore((s) => s.user);
+  const isStaffViewer = isStaffUser(viewer);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const setAuthUser = useAuthStore((s) => s.setUser);
 
@@ -1423,7 +1424,7 @@ export function ProfileShowcase({
                             {isVi ? 'Xem chi tiết' : 'View'}
                           </Link>
 
-                          {isOwner && it.status !== 2 && (
+                          {(isOwner || isStaffViewer) && it.status !== 2 && it.status !== 7 && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1813,6 +1814,7 @@ export function ProfileShowcase({
         item={itemToDelete}
         isDeleting={isDeletingItem}
         error={deleteItemError}
+        isStaffModeration={!isOwner && isStaffViewer}
         onCancel={() => {
           if (!isDeletingItem) {
             setItemToDelete(null);

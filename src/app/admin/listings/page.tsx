@@ -17,9 +17,11 @@ import {
   RefreshCw,
   Search,
   ShieldOff,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
+import { ConfirmDeleteItemModal } from '@/components/ui/items/ConfirmDeleteItemModal';
 import { adminApi } from '@/lib/admin-api';
 import { itemsApi } from '@/lib/items-api';
 import { DICTIONARY, useLanguageStore } from '@/lib/language-store';
@@ -52,6 +54,9 @@ export default function AdminListingsPage() {
   const [items, setItems] = useState<ItemSummaryDto[]>([]);
   const [itemsTotal, setItemsTotal] = useState<number>(0);
   const [isLoadingItems, setIsLoadingItems] = useState<boolean>(true);
+  const [itemToDelete, setItemToDelete] = useState<ItemSummaryDto | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState<boolean>(false);
+  const [deleteItemError, setDeleteItemError] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
@@ -136,6 +141,36 @@ export default function AdminListingsPage() {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to refresh marketplace items.');
     } finally {
       setIsLoadingItems(false);
+    }
+  };
+
+  const handleConfirmDeleteItem = async () => {
+    if (!itemToDelete || isDeletingItem) return;
+    setIsDeletingItem(true);
+    setDeleteItemError(null);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await itemsApi.deleteItem(itemToDelete.id);
+      const removedTitle = itemToDelete.title;
+      const removedCode = formatItemCodeDisplay(itemToDelete.itemCode);
+      setItems((prev) => prev.filter((it) => it.id !== itemToDelete.id));
+      setItemsTotal((prev) => Math.max(0, prev - 1));
+      setItemToDelete(null);
+      setNoticeMsg(
+        isVi
+          ? `Đã gỡ sản phẩm "${removedTitle}" (${removedCode}) khỏi sàn.`
+          : `Removed "${removedTitle}" (${removedCode}) from marketplace.`
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setDeleteItemError(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          (isVi ? 'Không thể gỡ sản phẩm. Vui lòng thử lại.' : 'Failed to remove listing.')
+      );
+    } finally {
+      setIsDeletingItem(false);
     }
   };
 
@@ -575,19 +610,20 @@ export default function AdminListingsPage() {
                     <th className="py-3 px-4">{isVi ? 'Giá' : 'Price'}</th>
                     <th className="py-3 px-4">{isVi ? 'Khu vực' : 'Location'}</th>
                     <th className="py-3 px-4">{isVi ? 'Trạng thái' : 'Status'}</th>
+                    <th className="py-3 px-4 text-right">{isVi ? 'Thao tác' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2E9DD] dark:divide-stone-800">
                   {isLoadingItems ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-[#6D5D52] dark:text-stone-400">
+                      <td colSpan={7} className="py-10 text-center text-[#6D5D52] dark:text-stone-400">
                         <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin inline mr-2 text-[#B5916B] dark:text-[#F5A764]" />
                         {isVi ? 'Đang tải danh sách món đồ...' : 'Loading live items...'}
                       </td>
                     </tr>
                   ) : filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-[#6D5D52] dark:text-stone-400">
+                      <td colSpan={7} className="py-10 text-center text-[#6D5D52] dark:text-stone-400">
                         {isVi ? 'Chưa có món đồ nào đang bán.' : 'No live listings found in database.'}
                       </td>
                     </tr>
@@ -636,6 +672,19 @@ export default function AdminListingsPage() {
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 font-medium text-[11px]">
                             {item.statusName || 'Available'}
                           </span>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteItemError(null);
+                              setItemToDelete(item);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-bold text-xs cursor-pointer transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{isVi ? 'Gỡ tin' : 'Remove'}</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -712,6 +761,19 @@ export default function AdminListingsPage() {
           </div>
         </div>
       )}
+      <ConfirmDeleteItemModal
+        item={itemToDelete}
+        isDeleting={isDeletingItem}
+        error={deleteItemError}
+        isStaffModeration={true}
+        onCancel={() => {
+          if (!isDeletingItem) {
+            setItemToDelete(null);
+            setDeleteItemError(null);
+          }
+        }}
+        onConfirm={() => void handleConfirmDeleteItem()}
+      />
     </div>
   );
 }
