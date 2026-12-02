@@ -187,7 +187,7 @@ export default function ProductDetailPage() {
   const isReserved = Boolean(item && item.status === 1 && maxStock <= 0);
   const isSoldOrUnavailable = !item || item.status !== 1 || maxStock <= 0;
   const isOwner = Boolean(user && item && user.id === item.seller.id);
-  const canModerateRemove = Boolean(!isOwner && isStaffUser(user) && item && item.status !== 7);
+  const canModerateRemove = Boolean(!isOwner && isStaffUser(user) && item && item.status !== 2);
 
   const isLiked = favEntry ? favEntry.isFavorited : Boolean(item?.isFavorited);
   const favCount = favEntry ? favEntry.favoriteCount : (item?.favoriteCount ?? 0);

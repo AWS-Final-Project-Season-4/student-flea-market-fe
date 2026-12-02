@@ -477,7 +477,7 @@ export const ProductModerationQueue: React.FC = () => {
                   </button>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {it.status !== 7 && (
+                    {it.status !== 2 && (
                       <button
                         type="button"
                         disabled={isBusy}
@@ -629,7 +629,7 @@ export const ProductModerationQueue: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-              {inspectItem.status !== 7 && (
+              {inspectItem.status !== 2 && (
                 <button
                   type="button"
                   onClick={() => {
