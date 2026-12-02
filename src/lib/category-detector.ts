@@ -83,14 +83,34 @@ const CATEGORY_RULES: CategoryRule[] = [
         ],
     },
     {
+        categoryId: 'sports-supplements',
+        prefix: 'SP',
+        labelVi: 'Thể thao & Thực phẩm bổ sung',
+        labelEn: 'Sports & Supplements',
+        keywords: [
+            'whey', 'creatine', 'bcaa', 'eaa', 'pre-workout', 'preworkout', 'pre workout',
+            'mass gainer', 'serious mass', 'protein', 'casein', 'glutamine', 'carnitine',
+            'iso100', 'iso 100', 'hydro whey', 'rule 1', 'rule1', 'myprotein', 'ostrovit',
+            'thực phẩm bổ sung', 'thuc pham bo sung', 'tpbs', 'supplement', 'supplements',
+            'multivitamin', 'vitamin', 'omega', 'dầu cá', 'fish oil', 'zma',
+            'shaker', 'bình lắc', 'binh lac', 'vợt', 'cầu lông', 'vot cau long',
+            'pickleball', 'tennis', 'bóng đá', 'đá banh', 'bóng rổ', 'bóng chuyền',
+            'giày đá bóng', 'giày thể thao', 'thảm yoga', 'tham yoga', 'yoga',
+            'tạ tay', 'bộ tạ', 'xà đơn', 'dây kháng lực', 'resistance band',
+            'kính bơi', 'patin', 'xe đạp thể thao', 'găng tay tập', 'đai lưng tập'
+        ],
+    },
+    {
         categoryId: 'beauty-health',
         prefix: 'BH',
-        labelVi: 'Sức khỏe & Sắc đẹp',
+        labelVi: 'Sắc đẹp & Sức khỏe',
         labelEn: 'Beauty & Health',
         keywords: [
             'sữa rửa mặt', 'kem chống nắng', 'máy sấy', 'cân điện tử', 'son',
             'nước hoa', 'dưỡng ẩm', 'serum', 'toner', 'kẹp tóc', 'lược',
-            'dầu gội', 'sữa tắm', 'bông tẩy trang', 'máy uốn tóc'
+            'dầu gội', 'sữa tắm', 'bông tẩy trang', 'máy uốn tóc', 'tẩy trang',
+            'mặt nạ', 'kem dưỡng', 'tăm nước', 'bàn chải điện', 'máy rửa mặt',
+            'nhiệt kế', 'máy đo huyết áp', 'sắc đẹp', 'skincare', 'mỹ phẩm'
         ],
     },
     {

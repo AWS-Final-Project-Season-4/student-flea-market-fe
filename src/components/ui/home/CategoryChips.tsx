@@ -48,8 +48,16 @@ function resolveCategoryIconBySlug(slug: string): CategoryItem['iconName'] {
     if (s.includes('elec') || s.includes('dien-tu') || s.includes('tech')) return 'Laptop';
     if (s.includes('dorm') || s.includes('home') || s.includes('gia-dung')) return 'Home';
     if (s.includes('fashion') || s.includes('thoi-trang')) return 'Shirt';
-    if (s.includes('the-thao') || s.includes('sport') || s.includes('suc-khoe')) return 'Dumbbell';
-    if (s.includes('beauty') || s.includes('health') || s.includes('sac-dep')) return 'Lipstick';
+    if (s.includes('sac-dep') || s.includes('beauty')) return 'Lipstick';
+    if (
+        s.includes('the-thao') ||
+        s.includes('thuc-pham-bo-sung') ||
+        s.includes('sport') ||
+        s.includes('supplement') ||
+        s.includes('suc-khoe')
+    )
+        return 'Dumbbell';
+    if (s.includes('health')) return 'Lipstick';
     if (s.includes('stationery') || s.includes('study') || s.includes('dung-cu') || s.includes('tai-lieu') || s.includes('giao-duc')) return 'PenTool';
     if (s.includes('food') || s.includes('drink') || s.includes('an-uong')) return 'Utensils';
     if (s.includes('phu-kien-xe') || s.includes('phu-kien') || s.includes('xe-co') || s.includes('vehicle')) return 'Wrench';

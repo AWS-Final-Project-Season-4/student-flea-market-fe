@@ -176,6 +176,7 @@ export const CATEGORIES: CategoryItem[] = [
   { id: 'electronics', name: 'Electronics', iconName: 'Laptop' },
   { id: 'dorm-living', name: 'Dorm & Living', iconName: 'Home' },
   { id: 'fashion', name: 'Fashion', iconName: 'Shirt' },
+  { id: 'sports-supplements', name: 'Sports & Supplements', iconName: 'Dumbbell' },
   { id: 'beauty-health', name: 'Beauty & Health', iconName: 'Lipstick' },
   { id: 'stationery-study', name: 'Stationery & Study', iconName: 'PenTool' },
   { id: 'food-drinks', name: 'Food & Drinks', iconName: 'Utensils' },
